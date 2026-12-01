@@ -11,7 +11,8 @@ const projects = [
 		title: 'MyFinance',
 		description: 'Personal finance app to track income, expenses and budgets in one place.',
 		year: '2026',
-		image: '/projects/MyFinances.webp',
+		image: '/projects/MyFinancesLogin.webp',
+		hoverImage: '/projects/MyFinancesDashboard.webp',
 		link: 'https://my-finances-f95n4zd28-albertotrevizo.vercel.app/',
 	},
 ];
@@ -31,6 +32,14 @@ const projects = [
 					alt={project.title}
 					class="absolute inset-0 h-full w-full object-cover"
 				/>
+				{project.hoverImage && (
+					<img
+						src={project.hoverImage}
+						alt=""
+						loading="lazy"
+						class="hover-img absolute inset-0 h-full w-full object-cover"
+					/>
+				)}
 
 				<div class="gallery-caption absolute inset-x-4 bottom-4 rounded-3xl border border-white/10 bg-black/70 px-5 py-4 backdrop-blur-xl">
 					<div class="flex items-baseline justify-between gap-4">
@@ -52,7 +61,15 @@ const projects = [
 
 	.gallery-card img {
 		filter: grayscale(1) brightness(0.75);
-		transition: filter 700ms ease;
+		transition: filter 700ms ease, opacity 700ms ease;
+	}
+
+	.gallery-card .hover-img {
+		opacity: 0;
+	}
+
+	.gallery-card.is-active .hover-img {
+		opacity: 1;
 	}
 
 	.gallery-card.is-active {
