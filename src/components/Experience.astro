@@ -99,8 +99,8 @@ const EXPERIENCIE = [
 			</div>
 		</div>
 
-		<div class="relative flex h-full flex-1 items-center justify-end pr-[16%]">
-			<Vinyl class="pointer-events-none mt-[calc(-10%+200px)] h-[45vh] w-[45vh] sm:h-[54vh] sm:w-[54vh] md:h-[66vh] md:w-[66vh] lg:h-[75vh] lg:w-[75vh]" />
+		<div class="relative flex h-full min-w-0 flex-1 items-center justify-center">
+			<Vinyl class="pointer-events-none mt-[calc(-10%+200px)] shrink-0 h-[45vh] w-[45vh] sm:h-[60vh] sm:w-[60vh] md:h-[72vh] md:w-[72vh] lg:mt-0 lg:h-[calc(104vh-68px)] lg:w-[calc(104vh-68px)] lg:translate-x-[22%]" />
 		</div>
 	</div>
 </div>
@@ -184,14 +184,14 @@ const EXPERIENCIE = [
 			}
 
 			// Where the visible disc's bottom edge sits (viewport px) while the stage is pinned,
-			// measured with the vinyl at rest. The disc fills ~72% of the canvas height around
-			// its center, so 0.9 leaves margin for the wobble; the stage clips at the viewport bottom.
+			// measured with the vinyl at rest. The disc fills ~96% of the canvas height around
+			// its center, so its bottom edge is at ~0.98; the stage clips at the viewport bottom.
 			if (stage) {
 				vinylReveal!.style.transform = 'none';
 				const vinylRect = vinylReveal!.getBoundingClientRect();
 				const stageTop = stage.getBoundingClientRect().top;
 				vinylBottomRest = Math.min(
-					HEADER_HEIGHT + (vinylRect.top - stageTop) + vinylRect.height * 0.9,
+					HEADER_HEIGHT + (vinylRect.top - stageTop) + vinylRect.height * 0.98,
 					window.innerHeight,
 				);
 				remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
@@ -243,10 +243,6 @@ const EXPERIENCIE = [
 				projects.style.transform = exitT >= 1 ? 'none' : `translateY(${remainingDrop}px)`;
 			}
 
-			if (needleArm) {
-				needleArm.style.transform = `rotate(${42 - progress * 8}deg)`;
-			}
-
 			// Fade-in ramp and fade-out ramp; the smaller one wins, clamped to [0, 1].
 			const playlistOpacity = Math.min(Math.max(Math.min(
 				(progress - PLAYLIST_IN_START) / (PLAYLIST_IN_END - PLAYLIST_IN_START),
@@ -256,6 +252,18 @@ const EXPERIENCIE = [
 			playlist!.style.pointerEvents = playlistOpacity > 0.5 ? 'auto' : 'none';
 
 			const listProgress = Math.min(Math.max((progress - PLAYLIST_IN_END) / (PLAYLIST_OUT_START - PLAYLIST_IN_END), 0), 1);
+
+			// Tonearm: swings onto the record as it starts spinning, tracks inward with the
+			// playlist and lifts off before the vinyl leaves (angles explained in Vinyl.astro).
+			if (needleArm) {
+				const smooth = (a: number, b: number) => {
+					const t = Math.min(Math.max((progress - a) / (b - a), 0), 1);
+					return t * t * (3 - 2 * t);
+				};
+				const on = smooth(VINYL_SETTLE, PLAYLIST_IN_END) * (1 - smooth(PLAYLIST_OUT_START, PLAYLIST_OUT_END));
+				needleArm.style.setProperty('--needle-angle', `${18 - on * (20 + listProgress * 12)}deg`);
+				needleArm.toggleAttribute('data-playing', on > 0.95);
+			}
 			const focus = listProgress * (tracks.length - 1);
 
 			tracks.forEach((track, i) => {
