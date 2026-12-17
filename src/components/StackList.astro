@@ -80,8 +80,7 @@ const STACK = [
     const floorLine = document.querySelector<HTMLElement>('footer hr');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Name pop-up. It works for the static tiles and for the physics clones alike (both carry
-    // data-name) and follows the hovered tile every frame, since clones keep moving while pointed at.
+    // Name pop-up. It follows the hovered tile every frame, since tiles keep moving while pointed at.
     let hovered: HTMLElement | null = null;
     let following = false;
     function followTip() {
@@ -165,8 +164,9 @@ const STACK = [
             };
         }
 
+        // Tiles stay in the page flow, so transforms are offsets from their original spot.
         function place(item: Item, cx: number, cy: number, angle: number) {
-            item.el.style.transform = `translate(${cx - item.w / 2}px, ${cy - item.h / 2}px) rotate(${angle}rad)`;
+            item.el.style.transform = `translate(${cx - item.w / 2 - item.x}px, ${cy - item.h / 2 - item.y}px) rotate(${angle}rad)`;
         }
 
         function release(item: Item, t: number) {
@@ -223,7 +223,7 @@ const STACK = [
                     if (item.body.speed > 0.03 || item.body.angularSpeed > 0.001) calm = false;
                 } else {
                     const angle = swingAngle(item, elapsed);
-                    item.el.style.transform = `translate(${item.x}px, ${item.y}px) rotate(${angle}rad)`;
+                    item.el.style.transform = `rotate(${angle}rad)`;
                     calm = false;
                 }
             }
@@ -262,25 +262,13 @@ const STACK = [
 
             items = tiles.map((tile) => {
                 const rect = tile.getBoundingClientRect();
-                const el = tile.cloneNode(true) as HTMLElement;
-                el.removeAttribute('data-stack-tile');
-                Object.assign(el.style, {
-                    position: 'absolute',
-                    top: '0',
-                    left: '0',
-                    // Already at its final spot when inserted: without this the clones sit at
-                    // (0, 0), all on top of each other, until the first animation frame.
-                    transform: `translate(${rect.left - rootRect.left}px, ${rect.top - rootRect.top}px)`,
-                    margin: '0',
-                    width: `${rect.width}px`,
-                    height: `${rect.height}px`,
+                // Animate the real tile, never a clone: a cloned <img> paints blank until it loads again.
+                Object.assign(tile.style, {
                     willChange: 'transform',
                     transformOrigin: '50% 0',
                     // The blur is invisible on this flat background and too costly to repaint every frame.
                     backdropFilter: 'none',
                 });
-                root!.appendChild(el);
-                tile.style.visibility = 'hidden';
 
                 const x = rect.left - rootRect.left;
                 const y = rect.top - rootRect.top;
@@ -300,7 +288,7 @@ const STACK = [
                 Composite.add(engine!.world, body);
 
                 return {
-                    el,
+                    el: tile,
                     x,
                     y,
                     w: rect.width,
@@ -327,9 +315,8 @@ const STACK = [
                 engine = null;
             }
             hoverTile(null);
-            items.forEach((item) => item.el.remove());
+            tiles.forEach((tile) => tile.removeAttribute('style'));
             items = [];
-            tiles.forEach((tile) => (tile.style.visibility = ''));
             state = 'idle';
         }
 
