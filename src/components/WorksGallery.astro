@@ -22,6 +22,20 @@ const projects = [
 		image: '/projects/Curiosida.devs.webp',
 		link: 'https://curiosidadevs.com/',
 	},
+	{
+		title: 'Dental Krone',
+		description: 'Website for a dental clinic, with an animated 3D tooth and booking through WhatsApp.',
+		year: '2026',
+		image: '/projects/DentalKrone.webp',
+		link: 'https://dental-krone.pages.dev/',
+	},
+	{
+		title: 'Eunoia',
+		description: 'Website for a Reiki practice, with a guided breathing intro and booking through WhatsApp.',
+		year: '2026',
+		image: '/projects/Eunoia.webp',
+		link: 'https://eunoia-reiki.pages.dev/',
+	},
 ];
 ---
 
@@ -32,7 +46,7 @@ const projects = [
 				href={project.link}
 				target="_blank"
 				rel="noopener"
-				class="gallery-card group relative h-[420px] min-w-[180px] flex-[0.8] overflow-hidden rounded-[2.5rem] md:h-[600px]"
+				class="gallery-card group relative h-[420px] min-w-[180px] md:min-w-[120px] flex-[0.8] overflow-hidden rounded-[2.5rem] md:h-[600px]"
 			>
 				<img
 					src={project.image}
