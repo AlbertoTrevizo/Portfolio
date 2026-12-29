@@ -142,7 +142,7 @@ const STACK = [
         // Fixed sub-steps keep fast tiles from tunnelling and make stacks much more stable.
         const STEP_MS = 1000 / 480;
         const CALM_FRAMES = 20;
-        const MAX_SETTLE_MS = 4000; // a pile can creep for ages, the cursors do not wait for it
+        const MAX_SETTLE_MS = 2000; // a pile can creep for ages, the cursors do not wait for it
 
         // Once the pile is calm, a handful of cursors fly in and drag every tile back to its spot.
         const TIDY_PAUSE_MS = 500;
