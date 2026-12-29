@@ -47,7 +47,7 @@ const STACK = [
     <div class="flex flex-wrap gap-4 justify-center">
         {
             STACK.map(tool => (
-                <div class="group w-20 h-20 rounded-3xl flex
+                <div class="group relative w-20 h-20 rounded-3xl flex
                 shadow backdrop-blur-3xl border border-gray-500
                 justify-center items-center"
                 data-stack-tile
@@ -68,6 +68,22 @@ const STACK = [
         }
     </div>
     <div class="pointer-events-none fixed left-0 top-0 z-40 whitespace-nowrap rounded-full border border-white/10 bg-black/60 px-3 py-1.5 font-mono text-xs uppercase tracking-[0.2em] text-white opacity-0 backdrop-blur-md transition-opacity duration-200 will-change-transform" data-stack-tip></div>
+    <div class="pointer-events-none absolute left-0 top-0 z-30" aria-hidden="true" data-stack-cursors></div>
+    {/* The cursors that tidy the pile up, and the design-tool selection box they put on a tile while dragging it. */}
+    <template data-cursor-template>
+        <svg class="absolute left-0 top-0 h-5 w-5 opacity-0 transition-opacity duration-300 will-change-transform" viewBox="0 0 20 20">
+            <path d="M1 1 L17 7.5 L10 10 L7.5 17 Z" fill="#fff" stroke="#050505" stroke-width="1" stroke-linejoin="round"/>
+        </svg>
+    </template>
+    <template data-selection-template>
+        <div class="pointer-events-none absolute -inset-px border border-[#4d9fff] bg-[#4d9fff]/10 opacity-0 transition-opacity duration-150">
+            <i class="absolute -left-[3px] -top-[3px] h-[5px] w-[5px] bg-white"></i>
+            <i class="absolute -right-[3px] -top-[3px] h-[5px] w-[5px] bg-white"></i>
+            <i class="absolute -bottom-[3px] -left-[3px] h-[5px] w-[5px] bg-white"></i>
+            <i class="absolute -bottom-[3px] -right-[3px] h-[5px] w-[5px] bg-white"></i>
+            <span class="absolute left-1/2 top-full mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-sm bg-[#35c9dc] px-1.5 py-0.5 font-mono text-[10px] leading-none text-[#050505]"></span>
+        </div>
+    </template>
 </div>
 
 <script>
@@ -77,6 +93,9 @@ const STACK = [
 
     const root = document.querySelector<HTMLElement>('[data-stack]');
     const tip = document.querySelector<HTMLElement>('[data-stack-tip]');
+    const cursorLayer = document.querySelector<HTMLElement>('[data-stack-cursors]');
+    const cursorTemplate = document.querySelector<HTMLTemplateElement>('[data-cursor-template]');
+    const selectionTemplate = document.querySelector<HTMLTemplateElement>('[data-selection-template]');
     const floorLine = document.querySelector<HTMLElement>('footer hr');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -102,7 +121,7 @@ const STACK = [
     root?.addEventListener('pointermove', (e) => hoverTile((e.target as Element).closest<HTMLElement>('[data-name]')));
     root?.addEventListener('pointerleave', () => hoverTile(null));
 
-    if (root && floorLine && !reduceMotion) {
+    if (root && floorLine && cursorLayer && cursorTemplate && selectionTemplate && !reduceMotion) {
         const tiles = Array.from(root.querySelectorAll<HTMLElement>('[data-stack-tile]'));
 
         // When the page bottom is reached the tiles first sway like pictures hanging on a wall
@@ -122,8 +141,28 @@ const STACK = [
 
         // Fixed sub-steps keep fast tiles from tunnelling and make stacks much more stable.
         const STEP_MS = 1000 / 480;
-        const CALM_FRAMES = 45;
-        const MAX_SETTLE_MS = 9000;
+        const CALM_FRAMES = 20;
+        const MAX_SETTLE_MS = 4000; // a pile can creep for ages, the cursors do not wait for it
+
+        // Once the pile is calm, a handful of cursors fly in and drag every tile back to its spot.
+        const TIDY_PAUSE_MS = 500;
+        const CURSOR_STAGGER_MS = 90;
+        const GRAB_MS = 140; // beat between selecting a tile and starting to drag it
+        const DROP_MS = 120; // beat between dropping it and going for the next one
+        const LEAVE_MS = 900;
+
+        type Point = { x: number; y: number };
+        type Cursor = Point & {
+            el: SVGElement;
+            box: HTMLElement;
+            phase: 'wait' | 'travel' | 'grab' | 'drag' | 'drop' | 'leave';
+            since: number;
+            duration: number;
+            from: Point & { angle: number };
+            to: Point;
+            bend: number;
+            item: Item | null;
+        };
 
         type Item = {
             el: HTMLElement;
@@ -134,11 +173,14 @@ const STACK = [
             lag: number;
             dropAt: number;
             released: boolean;
+            claimed: boolean;
+            held: boolean;
             body: Matter.Body;
         };
 
-        let state: 'idle' | 'running' | 'settled' = 'idle';
+        let state: 'idle' | 'running' | 'tidying' | 'done' = 'idle';
         let items: Item[] = [];
+        let cursors: Cursor[] = [];
         let engine: Matter.Engine | null = null;
         let frameId = 0;
         let startTime = 0;
@@ -218,9 +260,10 @@ const STACK = [
 
             let calm = true;
             for (const item of items) {
+                if (item.held) continue; // a cursor has it
                 if (item.released) {
                     place(item, item.body.position.x, item.body.position.y, item.body.angle);
-                    if (item.body.speed > 0.03 || item.body.angularSpeed > 0.001) calm = false;
+                    if (item.body.speed > 0.08 || item.body.angularSpeed > 0.002) calm = false;
                 } else {
                     const angle = swingAngle(item, elapsed);
                     item.el.style.transform = `rotate(${angle}rad)`;
@@ -228,11 +271,159 @@ const STACK = [
                 }
             }
 
+            // The physics keeps running while tidying, so the pile gives way as tiles are pulled out.
+            if (state === 'tidying') {
+                for (const cursor of cursors) moveCursor(cursor, now);
+                if (cursors.every((c) => c.phase === 'leave' && now - c.since > LEAVE_MS)) {
+                    cancelAnimationFrame(frameId);
+                    clearCursors();
+                    state = 'done';
+                }
+                return;
+            }
+
             calmFrames = calm ? calmFrames + 1 : 0;
             if (calmFrames >= CALM_FRAMES || elapsed - lastReleaseAt > MAX_SETTLE_MS) {
-                cancelAnimationFrame(frameId);
-                state = 'settled';
+                state = 'tidying';
+                spawnCursors(now);
             }
+        }
+
+        const ease = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2);
+
+        // Where a cursor holds a tile: near its bottom-right corner, following its rotation.
+        function gripPoint(item: Item, center: Point, angle: number): Point {
+            const gx = item.w * 0.36;
+            const gy = item.h * 0.36;
+            return {
+                x: center.x + gx * Math.cos(angle) - gy * Math.sin(angle),
+                y: center.y + gx * Math.sin(angle) + gy * Math.cos(angle),
+            };
+        }
+
+        // A point on a slightly bent path, so nothing travels in robotic straight lines.
+        function along(from: Point, to: Point, p: number, bend: number): Point {
+            const arc = Math.sin(Math.PI * p) * bend;
+            return {
+                x: from.x + (to.x - from.x) * p - (to.y - from.y) * arc,
+                y: from.y + (to.y - from.y) * p + (to.x - from.x) * arc,
+            };
+        }
+
+        // A random spot on screen, in the coordinates of the stack section. Staying inside the
+        // viewport and above the footer line keeps the cursors from ever adding scrollbars.
+        function randomSpot(): Point {
+            const rect = root!.getBoundingClientRect();
+            const floorY = floorLine!.getBoundingClientRect().top - rect.top;
+            return {
+                x: 20 + Math.random() * (document.documentElement.clientWidth - 60) - rect.left,
+                y: Math.random() * (floorY - 30),
+            };
+        }
+
+        function spawnCursors(now: number) {
+            const count = window.innerWidth < 640 ? 5 : 8;
+            cursors = Array.from({ length: count }, (_, i) => {
+                const el = cursorTemplate!.content.firstElementChild!.cloneNode(true) as SVGElement;
+                const box = selectionTemplate!.content.firstElementChild!.cloneNode(true) as HTMLElement;
+                const spot = randomSpot();
+                el.style.transform = `translate(${spot.x}px, ${spot.y}px)`;
+                cursorLayer!.append(el);
+                return {
+                    ...spot,
+                    el,
+                    box,
+                    phase: 'wait',
+                    since: now,
+                    duration: TIDY_PAUSE_MS + i * CURSOR_STAGGER_MS,
+                    from: { ...spot, angle: 0 },
+                    to: spot,
+                    bend: 0,
+                    item: null,
+                };
+            });
+        }
+
+        function clearCursors() {
+            for (const cursor of cursors) {
+                cursor.el.remove();
+                cursor.box.remove();
+            }
+            cursors = [];
+        }
+
+        function enter(cursor: Cursor, phase: Cursor['phase'], now: number, duration: number) {
+            cursor.phase = phase;
+            cursor.since = now;
+            cursor.duration = duration;
+            cursor.from = { x: cursor.x, y: cursor.y, angle: 0 };
+            cursor.bend = (Math.random() - 0.5) * 0.4;
+        }
+
+        // Send the cursor to the highest tile left in the pile, or away when there are none.
+        function nextTile(cursor: Cursor, now: number) {
+            const left = items.filter((item) => !item.claimed);
+            if (!left.length) {
+                cursor.item = null;
+                cursor.to = randomSpot();
+                cursor.el.style.transitionDuration = `${LEAVE_MS}ms`;
+                cursor.el.style.opacity = '0';
+                enter(cursor, 'leave', now, LEAVE_MS);
+                return;
+            }
+            const item = left.reduce((a, b) => (b.body.position.y < a.body.position.y ? b : a));
+            item.claimed = true;
+            cursor.item = item;
+            cursor.el.style.opacity = '1';
+            const { x, y } = item.body.position;
+            enter(cursor, 'travel', now, Math.min(350 + Math.hypot(x - cursor.x, y - cursor.y) * 0.5, 800));
+        }
+
+        function moveCursor(cursor: Cursor, now: number) {
+            const p = Math.min((now - cursor.since) / cursor.duration, 1);
+            const { item } = cursor;
+
+            if (cursor.phase === 'leave') {
+                Object.assign(cursor, along(cursor.from, cursor.to, ease(p), cursor.bend));
+            } else if (cursor.phase === 'wait' || cursor.phase === 'drop') {
+                if (p === 1) nextTile(cursor, now);
+            } else if (item) {
+                const { body } = item;
+                if (cursor.phase === 'travel') {
+                    // Aim at the live position: the pile may still be shifting.
+                    Object.assign(cursor, along(cursor.from, gripPoint(item, body.position, body.angle), ease(p), cursor.bend));
+                    if (p === 1) {
+                        item.held = true;
+                        Composite.remove(engine!.world, body);
+                        item.el.style.zIndex = '10';
+                        cursor.box.querySelector('span')!.textContent = `${Math.round(item.w)} × ${Math.round(item.h)}`;
+                        item.el.append(cursor.box);
+                        cursor.box.getBoundingClientRect(); // commit opacity 0 so the fade-in runs
+                        cursor.box.style.opacity = '1';
+                        enter(cursor, 'grab', now, GRAB_MS);
+                    }
+                } else if (cursor.phase === 'grab') {
+                    if (p === 1) {
+                        const home = { x: item.x + item.w / 2, y: item.y + item.h / 2 };
+                        const { x, y } = body.position;
+                        enter(cursor, 'drag', now, Math.min(500 + Math.hypot(home.x - x, home.y - y) * 0.6, 1000));
+                        // Same orientation without the full turns, so it straightens up the short way.
+                        cursor.from = { x, y, angle: Math.atan2(Math.sin(body.angle), Math.cos(body.angle)) };
+                        cursor.to = home;
+                    }
+                } else if (cursor.phase === 'drag') {
+                    const center = along(cursor.from, cursor.to, ease(p), cursor.bend);
+                    const angle = cursor.from.angle * (1 - ease(p));
+                    place(item, center.x, center.y, angle);
+                    Object.assign(cursor, gripPoint(item, center, angle));
+                    if (p === 1) {
+                        item.el.removeAttribute('style');
+                        cursor.box.style.opacity = '0';
+                        enter(cursor, 'drop', now, DROP_MS);
+                    }
+                }
+            }
+            cursor.el.style.transform = `translate(${cursor.x}px, ${cursor.y}px)`;
         }
 
         function start() {
@@ -296,6 +487,8 @@ const STACK = [
                     lag: ((x + rect.width / 2) / width) * 160,
                     dropAt: SWING_MS + rowFromBottom * ROW_DELAY_MS + Math.random() * DROP_JITTER_MS,
                     released: false,
+                    claimed: false,
+                    held: false,
                     body,
                 };
             });
@@ -309,6 +502,7 @@ const STACK = [
 
         function reset() {
             cancelAnimationFrame(frameId);
+            clearCursors();
             if (engine) {
                 Composite.clear(engine.world, false);
                 Engine.clear(engine);
