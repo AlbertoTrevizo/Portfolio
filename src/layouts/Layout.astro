@@ -1,6 +1,8 @@
 ---
 import '@fontsource-variable/onest';
 import '@fontsource-variable/geist-mono';
+import onestUrl from '@fontsource-variable/onest/files/onest-latin-wght-normal.woff2?url';
+import geistMonoUrl from '@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url';
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 
@@ -21,10 +23,22 @@ const { description, title } = Astro.props;
 		<link rel="icon" href="/favicon.ico" sizes="32x32" />
 		<link rel="icon" type="image/png" href="/icon-192.png" sizes="192x192" />
 		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+		<link rel="preload" href={onestUrl} as="font" type="font/woff2" crossorigin />
+		<link rel="preload" href={geistMonoUrl} as="font" type="font/woff2" crossorigin />
 		<meta name="generator" content={Astro.generator} />
 		<title>{title}</title>
 	</head>
 	<body>
+		<!-- Hold the page until its fonts are ready, so the text never swaps typeface. Gives up after 3 s. -->
+		<script is:inline>
+			(() => {
+				const root = document.documentElement;
+				const show = () => root.classList.remove('fonts-loading');
+				root.classList.add('fonts-loading');
+				Promise.all(['"Onest Variable"', '"Geist Mono Variable"'].map((font) => document.fonts.load('1em ' + font))).then(show, show);
+				setTimeout(show, 3000);
+			})();
+		</script>
 		<div class="pointer-events-none fixed inset-0 z-50 opacity-[0.04]" style="background-image: url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E&quot;);"></div>
 		<Header />
 		<slot />
@@ -56,6 +70,11 @@ const { description, title } = Astro.props;
 		display: flex;
 		flex-direction: column;
 		min-height: 100vh;
+		transition: opacity 200ms ease-out;
+	}
+
+	html.fonts-loading body {
+		opacity: 0;
 	}
 
 	::selection {
