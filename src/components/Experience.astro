@@ -78,10 +78,10 @@ const EXPERIENCIE = [
 							<div class="border-b border-white/10 pb-6">
 								<button type="button" class="flex w-full items-baseline justify-between gap-6 text-left" data-track-trigger>
 									<span class="flex items-baseline gap-4">
-										<span class="font-mono text-sm text-gray-500">{String(i + 1).padStart(2, '0')}</span>
+										<span class="font-mono text-sm text-accent">{String(i + 1).padStart(2, '0')}</span>
 										<span class="text-xl font-semibold text-white md:text-3xl">{title} at {company}</span>
 									</span>
-									<span class="track-toggle shrink-0 font-mono text-xl text-gray-500">+</span>
+									<span class="track-toggle shrink-0 font-mono text-xl text-accent">+</span>
 								</button>
 
 								<p class="mt-1 pl-9 text-sm text-gray-400">{date}</p>
@@ -89,7 +89,7 @@ const EXPERIENCIE = [
 								<div class="track-panel">
 									<ul class="overflow-hidden pl-9">
 										{descriptions.map((description) => (
-											<li class="ml-4 mt-4 list-disc text-pretty text-sm text-gray-300">{description}</li>
+											<li class="ml-4 mt-4 list-disc text-pretty marker:text-accent text-sm text-gray-300">{description}</li>
 										))}
 									</ul>
 								</div>

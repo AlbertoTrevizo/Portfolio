@@ -37,9 +37,14 @@ const { class: className } = Astro.props;
 		// Flat disc drawn in the fragment shader: fine concentric grooves, a dark label with a thin
 		// ring and the spindle hole. The sheen uses the screen angle so it stays put while it spins.
 		const geometry = new THREE.CircleGeometry(1.5, 128);
+		const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
 		const material = new THREE.ShaderMaterial({
 			transparent: true,
-			uniforms: { uRot: { value: 0 } },
+			uniforms: {
+				uRot: { value: 0 },
+				// Stored without conversion: the shader writes sRGB values straight to the screen.
+				uAccent: { value: new THREE.Color().setStyle(accent, THREE.LinearSRGBColorSpace) },
+			},
 			vertexShader: `
 				varying vec2 vPos;
 				void main() {
@@ -49,6 +54,7 @@ const { class: className } = Astro.props;
 			`,
 			fragmentShader: `
 				uniform float uRot;
+				uniform vec3 uAccent;
 				varying vec2 vPos;
 
 				void main() {
@@ -69,10 +75,10 @@ const { class: className } = Astro.props;
 					color += (1.0 - smoothstep(0.0, 0.015, 1.0 - r)) * 0.25;
 					color = mix(color, vec3(0.1 + sheen * 0.05), smoothstep(0.43 - aa, 0.43, r) * (1.0 - smoothstep(0.46, 0.46 + aa, r)));
 
-					// Label: near-black with a soft off-centre glow and a thin white ring.
+					// Label: near-black with a soft off-centre glow and a thin accent ring.
 					float label = 1.0 - smoothstep(0.42 - aa, 0.42, r);
 					vec3 labelColor = vec3(0.04 + 0.05 * (1.0 - smoothstep(0.0, 0.5, distance(vPos, vec2(-0.12, 0.14)))));
-					labelColor += (1.0 - smoothstep(0.004, 0.004 + aa, abs(r - 0.31))) * 0.8;
+					labelColor = mix(labelColor, uAccent, 1.0 - smoothstep(0.004, 0.004 + aa, abs(r - 0.31)));
 					color = mix(color, labelColor, label);
 
 					// Spindle hole.
@@ -319,7 +325,7 @@ const { class: className } = Astro.props;
 		width: 260%;
 		height: 7%;
 		transform: translateX(-50%);
-		background: #e5e5e5;
+		background: theme('colors.accent');
 		border-radius: 2px;
 	}
 

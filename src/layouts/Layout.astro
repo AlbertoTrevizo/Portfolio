@@ -42,6 +42,7 @@ const { description, title } = Astro.props;
 <style is:global>
 	:root {
 		color-scheme: dark;
+		--accent: theme('colors.accent'); /* read by the sphere and the vinyl */
 	}
 
 	html {
@@ -50,11 +51,16 @@ const { description, title } = Astro.props;
 	}
 
 	body {
-		background: #050505;
+		background: theme('colors.page');
 		color: #fff;
 		display: flex;
 		flex-direction: column;
 		min-height: 100vh;
+	}
+
+	::selection {
+		background: theme('colors.accent');
+		color: #050505;
 	}
 
 	.dot-cursor-el {

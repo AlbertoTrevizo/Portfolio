@@ -10,12 +10,15 @@ export const createNoiseMaterial = () =>
 			// Optional cursor influence (object space); strength 0 leaves the surface untouched.
 			uPointer: { value: new THREE.Vector3() },
 			uPointerStrength: { value: 0 },
+			// Color of the surface raised by the cursor; white leaves it as is.
+			uTint: { value: new THREE.Color(1, 1, 1) },
 		},
 		vertexShader: `
 			uniform float uTime;
 			uniform vec3 uPointer;
 			uniform float uPointerStrength;
 			varying float vDisplacement;
+			varying float vInfluence;
 			varying vec2 vUv;
 
 			vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -89,22 +92,28 @@ export const createNoiseMaterial = () =>
 				float influence = uPointerStrength * (1.0 - smoothstep(0.0, 1.1, distance(position, uPointer)));
 				float displacement = snoise(position * 1.5 + uTime * 0.15) * (0.15 + influence * 0.2) + influence * 0.14;
 				vDisplacement = displacement;
+				vInfluence = influence;
 				vec3 newPosition = position + normal * displacement;
 				gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0);
 			}
 		`,
 		fragmentShader: `
+			uniform vec3 uTint;
 			varying float vDisplacement;
+			varying float vInfluence;
 			varying vec2 vUv;
 
 			void main() {
 				float intensity = 0.3 + vDisplacement * 2.0;
-				vec3 color = vec3(intensity);
+				vec3 color = intensity * mix(vec3(1.0), uTint, smoothstep(0.0, 0.6, vInfluence));
 
 				vec2 grid = fract(vUv * 20.0);
 				float line = min(grid.x, grid.y);
 				float onLine = 1.0 - smoothstep(0.0, 0.04, line);
 				color *= mix(1.0, 0.5, onLine);
+
+				// Cap the brightness without shifting the hue: clipping would wash the tint out to white.
+				color /= max(1.0, max(color.r, max(color.g, color.b)));
 
 				gl_FragColor = vec4(color, 0.6);
 			}
