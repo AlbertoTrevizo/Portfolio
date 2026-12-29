@@ -35,11 +35,19 @@ backdrop-blur-md bg-black/60 md:bg-black/30 z-[60] border-b border-gray-600"
 		indicator.style.opacity = '1';
 	}
 
+	// Projects slides over Experience, so two sections can be in the middle at once: the later one
+	// is on top and wins, and when it leaves the one below becomes active again.
+	const sections = Array.from(document.querySelectorAll('main > section'));
+	const inMiddle = new Set<Element>();
 	const observer = new IntersectionObserver(
-		(entries) => entries.forEach((entry) => entry.isIntersecting && setActive(entry.target.id)),
+		(entries) => {
+			entries.forEach(({ isIntersecting, target }) => (isIntersecting ? inMiddle.add(target) : inMiddle.delete(target)));
+			const current = sections.filter((section) => inMiddle.has(section)).pop();
+			if (current) setActive(current.id);
+		},
 		{ rootMargin: '-45% 0px -45% 0px' }
 	);
-	document.querySelectorAll('main > section').forEach((section) => observer.observe(section));
+	sections.forEach((section) => observer.observe(section));
 </script>
 
 <style>
