@@ -68,8 +68,9 @@ const EXPERIENCIE = [
 ---
 
 <div class="experience-pin relative h-[400vh]" data-experience-pin>
-	<div class="experience-stage sticky top-[57px] flex h-[calc(100vh-57px)] w-full items-stretch overflow-hidden" data-experience-stage>
-		<div class="flex h-full flex-1 items-center justify-center pl-[9%]">
+	{/* Portrait screens stack the vinyl over the playlist; landscape ones put them side by side. */}
+	<div class="experience-stage sticky top-[57px] flex h-[calc(100vh-57px)] w-full flex-col-reverse items-stretch overflow-hidden sm:landscape:flex-row" data-experience-stage>
+		<div class="flex min-h-0 flex-1 items-center justify-center pr-4 sm:landscape:h-full sm:landscape:pl-[9%] sm:landscape:pr-0">
 			<div class="playlist relative z-10 h-[26rem] w-full max-w-xl md:h-[30rem]" data-playlist>
 				<ol class="relative h-full">
 					{EXPERIENCIE.map(({ title, company, date, descriptions }, i) => (
@@ -78,7 +79,7 @@ const EXPERIENCIE = [
 								<button type="button" class="flex w-full items-baseline justify-between gap-6 text-left" data-track-trigger>
 									<span class="flex items-baseline gap-4">
 										<span class="font-mono text-sm text-gray-500">{String(i + 1).padStart(2, '0')}</span>
-										<span class="text-2xl font-semibold text-white md:text-3xl">{title} at {company}</span>
+										<span class="text-xl font-semibold text-white md:text-3xl">{title} at {company}</span>
 									</span>
 									<span class="track-toggle shrink-0 font-mono text-xl text-gray-500">+</span>
 								</button>
@@ -99,8 +100,8 @@ const EXPERIENCIE = [
 			</div>
 		</div>
 
-		<div class="relative flex h-full min-w-0 flex-1 items-center justify-center">
-			<Vinyl class="pointer-events-none mt-[calc(-10%+200px)] shrink-0 h-[45vh] w-[45vh] sm:h-[60vh] sm:w-[60vh] md:h-[72vh] md:w-[72vh] lg:mt-0 lg:h-[calc(104vh-68px)] lg:w-[calc(104vh-68px)] lg:translate-x-[22%]" />
+		<div class="relative flex min-w-0 items-center justify-center sm:landscape:h-full sm:landscape:flex-1">
+			<Vinyl class="pointer-events-none mt-6 shrink-0 h-[min(34vh,72vw)] w-[min(34vh,72vw)] sm:landscape:mt-0 sm:landscape:h-[72vh] sm:landscape:w-[72vh] lg:landscape:h-[calc(104vh-68px)] lg:landscape:w-[calc(104vh-68px)] lg:landscape:translate-x-[22%]" />
 		</div>
 	</div>
 </div>
@@ -119,7 +120,8 @@ const EXPERIENCIE = [
 
 	if (pin && vinylReveal && playlist && !reduceMotion) {
 		let ticking = false;
-		let spacing = window.innerWidth < 768 ? 165 : 235;
+		const trackSpacing = () => (window.innerWidth < 768 || window.innerHeight > window.innerWidth ? 165 : 235);
+		let spacing = trackSpacing();
 
 		// The scroll range starts as soon as the "Software" heading touches the header
 		// line (instead of waiting for the pinned section itself to reach the top), so the
@@ -290,7 +292,7 @@ const EXPERIENCIE = [
 		}
 
 		function onResize() {
-			spacing = window.innerWidth < 768 ? 165 : 235;
+			spacing = trackSpacing();
 			computeRange();
 			onScroll();
 		}
@@ -326,6 +328,27 @@ const EXPERIENCIE = [
 
 	.track.is-expanded .track-panel {
 		grid-template-rows: 1fr;
+	}
+
+	/* Little room on phones and tablets: an open track hides its neighbours, and a long
+	   description scrolls on its own instead of running over the vinyl. */
+	@media (max-width: 1023px) {
+		.playlist:has(.is-expanded) .track:not(.is-expanded) {
+			opacity: 0 !important;
+			pointer-events: none;
+		}
+
+		.track-panel > ul {
+			max-height: calc(66vh - 200px);
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+	}
+
+	@media (max-width: 1023px) and (orientation: landscape) {
+		.track-panel > ul {
+			max-height: calc(100vh - 220px);
+		}
 	}
 
 	.track-toggle {

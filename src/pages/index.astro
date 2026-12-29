@@ -11,7 +11,7 @@ import SentientSphere from '../components/SentientSphere.astro'
 	description="Contrata a Alberto para crear tu aplicacion o automatizacion."
 >
 	<main class="px-4">
-		<section id="about" class="relative w-full min-h-[85vh] flex items-center overflow-hidden -mx-4">
+		<section id="about" class="relative w-[calc(100%+2rem)] min-h-[85vh] flex items-center overflow-hidden -mx-4">
 			<SentientSphere />
 			<div class="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-[#050505]"></div>
 
@@ -19,6 +19,10 @@ import SentientSphere from '../components/SentientSphere.astro'
 				<h1 class="text-white font-bold text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[0.95]">
 					Alberto<br/>
 					<span class="font-serif font-normal italic">Trevizo</span>
+					<span class="mt-5 flex items-center gap-2 font-mono text-[11px] font-normal uppercase leading-none tracking-[0.2em] text-gray-300 lg:hidden">
+						<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+						Open to work
+					</span>
 				</h1>
 
 				<div class="self-end max-w-xl text-right">
@@ -26,8 +30,8 @@ import SentientSphere from '../components/SentientSphere.astro'
 						Software<br/>
 						<span class="font-serif font-normal italic">Engineer</span>
 					</h2>
-					<p class="mt-6 text-gray-300 text-base md:text-lg text-wrap">
-						I build things for the web, experimenting with<br/>
+					<p class="mt-6 text-gray-300 text-base md:text-lg text-balance">
+						I build things for the web, experimenting with<br class="hidden sm:block"/>
 						AI, and occasionally disappear into a rave.
 					</p>
 				</div>
