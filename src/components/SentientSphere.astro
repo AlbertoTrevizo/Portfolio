@@ -48,8 +48,9 @@
 	resize();
 
 	const startTime = performance.now();
+	let frameId = 0;
 	function animate() {
-		requestAnimationFrame(animate);
+		frameId = requestAnimationFrame(animate);
 		material.uniforms.uTime.value = (performance.now() - startTime) / 1000;
 
 		sphere.rotation.y += 0.0015;
@@ -74,5 +75,15 @@
 
 		renderer.render(scene, camera);
 	}
-	animate();
+
+	// Only runs while the hero is (almost) on screen: it is by far the heaviest thing on the page.
+	new IntersectionObserver(([entry]) => {
+		cancelAnimationFrame(frameId);
+		if (entry.isIntersecting) {
+			animate();
+		} else if (hovering) {
+			hovering = false;
+			document.documentElement.classList.remove('dot-cursor');
+		}
+	}, { rootMargin: '200px 0px' }).observe(container);
 </script>

@@ -87,12 +87,15 @@ const { class: className } = Astro.props;
 		const disc = new THREE.Mesh(geometry, material);
 		scene.add(disc);
 
+		let renderedAngle = NaN; // disc angle in the last drawn frame, NaN forces a redraw
+
 		function resize() {
 			const { clientWidth, clientHeight } = container!;
 			if (clientWidth === 0 || clientHeight === 0) return;
 			camera.aspect = clientWidth / clientHeight;
 			camera.updateProjectionMatrix();
 			renderer.setSize(clientWidth, clientHeight);
+			renderedAngle = NaN; // resizing clears the canvas
 		}
 
 		new ResizeObserver(resize).observe(container);
@@ -258,7 +261,11 @@ const { class: className } = Astro.props;
 				scrollCarry = 0;
 			}
 
-			renderer.render(scene, camera);
+			// Nothing to draw while it is faded out or standing still: the canvas keeps its last frame.
+			if (container!.style.opacity !== '0' && disc.rotation.z !== renderedAngle) {
+				renderedAngle = disc.rotation.z;
+				renderer.render(scene, camera);
+			}
 		}
 		animate();
 	}

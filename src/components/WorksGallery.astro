@@ -53,28 +53,30 @@ const projects = [
 				href={project.link}
 				target="_blank"
 				rel="noopener"
-				class="gallery-card group relative h-[420px] min-w-full md:min-w-[100px] flex-[0.8] overflow-hidden rounded-[2.5rem] md:h-[600px]"
+				class="gallery-card group relative h-[420px] min-w-full md:min-w-[100px] flex-[0.8] rounded-[2.5rem] md:h-[600px]"
 			>
-				<img
-					src={project.image}
-					alt={project.title}
-					class="absolute inset-0 h-full w-full object-cover"
-				/>
-				{project.hoverImage && (
+				<div class="absolute inset-0 overflow-hidden rounded-[inherit]">
 					<img
-						src={project.hoverImage}
-						alt=""
-						loading="lazy"
-						class="hover-img absolute inset-0 h-full w-full object-cover"
+						src={project.image}
+						alt={project.title}
+						class="absolute inset-0 h-full w-full object-cover"
 					/>
-				)}
+					{project.hoverImage && (
+						<img
+							src={project.hoverImage}
+							alt=""
+							loading="lazy"
+							class="hover-img absolute inset-0 h-full w-full object-cover"
+						/>
+					)}
 
-				<div class="gallery-caption absolute inset-x-4 bottom-4 rounded-3xl border border-white/10 bg-black/70 px-5 py-4 backdrop-blur-xl">
-					<div class="flex items-baseline justify-between gap-4">
-						<p class="text-lg font-semibold text-white">{project.title}</p>
-						<p class="font-mono text-xs tracking-[0.2em] text-gray-300">{project.year}</p>
+					<div class="gallery-caption absolute inset-x-4 bottom-4 rounded-3xl border border-white/10 bg-black/80 px-5 py-4">
+						<div class="flex items-baseline justify-between gap-4">
+							<p class="text-lg font-semibold text-white">{project.title}</p>
+							<p class="font-mono text-xs tracking-[0.2em] text-gray-300">{project.year}</p>
+						</div>
+						<p class="mt-1 text-sm leading-snug text-gray-200">{project.description}</p>
 					</div>
-					<p class="mt-1 text-sm leading-snug text-gray-200">{project.description}</p>
 				</div>
 			</a>
 		))}
@@ -84,7 +86,22 @@ const projects = [
 <style>
 	.gallery-card {
 		opacity: 0.9;
-		transition: flex 800ms cubic-bezier(0.4, 0, 0.2, 1), opacity 800ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 800ms cubic-bezier(0.4, 0, 0.2, 1);
+		transition: flex 800ms cubic-bezier(0.4, 0, 0.2, 1), opacity 800ms cubic-bezier(0.4, 0, 0.2, 1);
+	}
+
+	/* The glow fades in as its own layer: animating box-shadow repaints the blur every frame. */
+	.gallery-card::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		border-radius: inherit;
+		box-shadow: 0 25px 60px -15px rgba(255, 255, 255, 0.15);
+		opacity: 0;
+		transition: opacity 800ms cubic-bezier(0.4, 0, 0.2, 1);
+	}
+
+	.gallery-card.is-active::before {
+		opacity: 1;
 	}
 
 	.gallery-card img {
@@ -103,7 +120,6 @@ const projects = [
 	.gallery-card.is-active {
 		flex: 2 1 0%;
 		opacity: 1;
-		box-shadow: 0 25px 60px -15px rgba(255, 255, 255, 0.15);
 	}
 
 	.gallery-card.is-active img {
