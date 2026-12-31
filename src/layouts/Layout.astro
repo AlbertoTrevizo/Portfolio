@@ -81,6 +81,8 @@ const previewImage = new URL('/og.jpg', Astro.site);
 		display: flex;
 		flex-direction: column;
 		min-height: 100vh;
+		/* The header is fixed, not sticky, so it stays put when the page bounces past the top. */
+		padding-top: 57px;
 		transition: opacity 200ms ease-out;
 	}
 
