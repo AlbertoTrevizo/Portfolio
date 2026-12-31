@@ -146,17 +146,17 @@ const projects = [
 	@media (hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference) {
 		/* The nav link goes on until every card has arrived. The empty box lets the pointer through. */
 		:global(#projects) {
-			scroll-margin-top: calc(var(--drop, 0px) - 60vh);
+			scroll-margin-top: calc(var(--drop, 0px) - 12vh); /* HOLD in the script */
 			pointer-events: none;
 		}
 
-		/* The stack comes up while the last cards leave, instead of after an empty screen. */
+		/* Waits right below the stage; the script brings it in once the cards are gone. */
 		:global(#stack) {
-			margin-top: calc(-15vh - 56px);
+			margin-top: 0;
 		}
 
 		.works {
-			height: 240vh; /* one screen plus LEAVE_TO, so the stage stays pinned for the whole show */
+			height: 170vh; /* one screen plus UNPIN in the script */
 		}
 
 		.work {
@@ -243,20 +243,111 @@ const projects = [
 
 	let active: HTMLElement | null = null;
 	let size = { w: 0, h: 0, cardW: 0, cardH: 0, captionH: 0 };
-	let shown = NaN; // scroll position on screen, eases toward the real one
 	let last = 0;
 	let frameId = 0;
 	let settled = false; // the pile is in place
-	let lastScroll = 0;
 
-	// Timeline, in screens scrolled since the stage got pinned: the cards fly in, stay put (the only
-	// time they react to the cursor) and leave through the front. It all happens while pinned, so
-	// the page's own movement never adds to theirs.
-	const ARRIVE_TO = 0.5;
-	const LEAVE_FROM = 0.8;
-	const LEAVE_TO = 1.4;
-	// Pixels scrolled since the stage got pinned (negative while it is still arriving).
-	const scrolled = () => HEADER - works.getBoundingClientRect().top;
+	// The section works like a slide. Scrolling only decides which state it is in; the cards then
+	// arrive or leave on their own clock, always to the end, however short the scroll was.
+	type State = 'before' | 'in' | 'after';
+	let state: State = 'before';
+	let arrival = 0; // 0 not here yet, 1 in place
+	let leaving = 0; // 0 in place, 1 gone through the front
+	const ARRIVE_MS = 1200;
+	const LEAVE_MS = 850;
+	const CLEARED = 0.85; // of the exit: the last card is no longer visible
+
+	// Positions in screens scrolled since the stage got pinned. Between 0 and UNPIN nothing on
+	// screen depends on the scroll, so it can be held there without anyone noticing.
+	const HOLD = 0.12; // where the page rests while the pile is in place
+	const LEAVE_AT = 0.18;
+	const UNPIN = 0.7;
+	const IDLE_MS = 120;
+
+	let locked = false; // the page is kept at HOLD until the pile settles and the wheel stops
+	let settledAt = 0;
+	let jumping = false; // a nav link or the keyboard is taking the page somewhere else
+	let peak = 0; // furthest point since leaving, to tell a real change of direction
+	let lastY = window.scrollY;
+	let forcedY = -1;
+	let direction = 1;
+	let lastScroll = 0;
+	let idleTimer = 0;
+	let glided = false; // the trip to the stack has been started for this exit
+
+	const projects = document.getElementById('projects')!;
+	const stack = document.getElementById('stack')!;
+	const vinyl = document.querySelector<HTMLElement>('[data-vinyl-reveal]')!.parentElement!;
+
+	const screens = () => -works.getBoundingClientRect().top / window.innerHeight;
+	// Scroll position of a point of the timeline. --drop is a shift that is gone by the time we get there.
+	const yAt = (point: number) =>
+		window.scrollY + works.getBoundingClientRect().top - (parseFloat(projects.style.getPropertyValue('--drop')) || 0) + point * window.innerHeight;
+
+	function hold(point: number) {
+		forcedY = lastY = Math.round(yAt(point));
+		window.scrollTo({ top: forcedY, behavior: 'instant' });
+	}
+
+	function setState(next: State, animate = true) {
+		state = next;
+		locked = next === 'in';
+		settledAt = 0;
+		glided = !animate;
+		peak = screens();
+		if (!animate) {
+			arrival = next === 'before' ? 0 : 1;
+			leaving = next === 'after' ? 1 : 0;
+		}
+		schedule();
+	}
+
+	// Moves the state along with the scroll, and keeps the page pinned while the cards travel.
+	function follow() {
+		const at = screens();
+		if (state === 'before' && at > UNPIN) return setState('after', false); // jumped right over it
+		if (state === 'after' && at < 0) return setState('before', false);
+
+		if (state === 'before' && at >= 0) setState('in');
+		else if (state === 'after') {
+			peak = Math.max(peak, at);
+			if (at < UNPIN && at < peak - 0.04) setState('in');
+		} else if (state === 'in' && !locked) {
+			if (at > LEAVE_AT) setState('after');
+			else if (at < 0) setState('before');
+		}
+
+		if (locked) hold(HOLD);
+		else if (state === 'after' && leaving < CLEARED && at > UNPIN) hold(UNPIN);
+		else if (state === 'before' && arrival > 0.2 && at < 0) hold(-0.002);
+	}
+
+	// Once the wheel stops, never rest on an empty screen: finish the trip to the next section.
+	function settle() {
+		if (!diagonal.matches) return;
+		if (jumping) {
+			jumping = false;
+			follow();
+			return;
+		}
+		const at = screens();
+		if (locked) {
+			if (settled) locked = false;
+		} else if (state === 'after') {
+			const rest = Math.min(window.scrollY + stack.getBoundingClientRect().top, root.scrollHeight - window.innerHeight);
+			const left = (rest - window.scrollY) / window.innerHeight;
+			if (direction > 0 && left > 0.01) {
+				if (leaving >= CLEARED) window.scrollTo({ top: rest, behavior: 'smooth' });
+			} else if (direction < 0 && left > 0.15) window.scrollTo({ top: yAt(HOLD), behavior: 'smooth' });
+		} else if (state === 'before' && at > -0.12 && arrival < 0.2) {
+			window.scrollTo({ top: yAt(direction > 0 ? HOLD : -0.35), behavior: 'smooth' });
+		}
+	}
+
+	function waitForIdle() {
+		clearTimeout(idleTimer);
+		idleTimer = window.setTimeout(settle, jumping ? 400 : IDLE_MS); // smooth scrolling is slow to start
+	}
 
 	function measure() {
 		size = {
@@ -272,17 +363,32 @@ const projects = [
 		frameId = 0;
 		const dt = Math.min(now - last, 32);
 		last = now;
-		const target = scrolled();
-		shown = Math.abs(target - shown) > 0.3 ? mix(shown, target, 1 - Math.exp(-dt / 90)) : target;
-		if (Number.isNaN(shown)) shown = target;
-		let moving = shown !== target;
+		let moving = false;
+
+		// Each trip waits for the other one, so the pile is always seen complete in between.
+		const wasBusy = arrival !== (state === 'before' ? 0 : 1) || leaving !== (state === 'after' ? 1 : 0);
+		if (state === 'after' ? arrival < 1 : leaving === 0) {
+			arrival = clamp(arrival + (state === 'before' ? -dt / LEAVE_MS : dt / ARRIVE_MS));
+		} else {
+			leaving = clamp(leaving + (state === 'after' ? dt : -dt) / LEAVE_MS);
+		}
+		const busy = arrival !== (state === 'before' ? 0 : 1) || leaving !== (state === 'after' ? 1 : 0);
+		if (busy) moving = true;
+		settled = state === 'in' && !busy;
+		if (settled && !settledAt) settledAt = now;
+		if (wasBusy && !busy) waitForIdle();
+		// Bring the stack in on the heels of the last card.
+		if (state === 'after' && leaving >= CLEARED && !glided && now - lastScroll > IDLE_MS) {
+			glided = true;
+			settle();
+		}
+
+		// The neighbours stay out of sight until the cards are (almost) gone.
+		vinyl.style.opacity = String(clamp(1 - arrival * 4));
+		stack.style.opacity = String(clamp((leaving - 0.8) / 0.2));
 
 		const { w, h, cardW, cardH, captionH } = size;
-		const screens = (shown - HEADER) / window.innerHeight;
-		const arrival = screens / ARRIVE_TO;
-		const leaving = clamp((screens - LEAVE_FROM) / (LEAVE_TO - LEAVE_FROM));
 		const walked = leaving * leaving * (3 - 2 * leaving) * (links.length + 1);
-		settled = arrival >= 1 && leaving === 0;
 
 		// The pile fills the stage between two equal margins, smaller on short screens.
 		const back = links.length - 1;
@@ -345,7 +451,7 @@ const projects = [
 	links.forEach((link) => {
 		// Follows real cursor movement only: cards passing under a still cursor don't open.
 		link.addEventListener('pointermove', () => {
-			if (!diagonal.matches || !settled || active === link || performance.now() - lastScroll < 150) return;
+			if (!diagonal.matches || !settled || active === link || performance.now() - lastScroll < IDLE_MS) return;
 			activate(link);
 			root.classList.add('dot-cursor');
 		});
@@ -358,8 +464,8 @@ const projects = [
 		link.addEventListener('focus', () => {
 			if (!diagonal.matches || !link.matches(':focus-visible')) return;
 			activate(link);
-			const goal = HEADER + 0.6 * window.innerHeight;
-			window.scrollTo({ top: window.scrollY + goal - scrolled() });
+			if (state !== 'in') setState('in');
+			hold(HOLD);
 		});
 		link.addEventListener('blur', () => {
 			if (diagonal.matches && active === link) activate(null);
@@ -396,21 +502,57 @@ const projects = [
 		cancelAnimationFrame(frameId);
 		frameId = 0;
 		stage.style.opacity = '';
+		vinyl.style.opacity = stack.style.opacity = '';
 		measure();
-		shown = NaN;
+		if (diagonal.matches) {
+			setState('before', false);
+			follow();
+		}
 		schedule();
 	}
 
 	diagonal.addEventListener('change', layout);
 	window.addEventListener('scroll', () => {
-		// Scrolling puts the open card back (unless the keyboard opened it, which scrolls by itself).
+		if (!diagonal.matches) return schedule();
+		const y = window.scrollY;
+		if (Math.abs(y - forcedY) <= 1) return; // our own doing
+		forcedY = -1;
+		if (y !== lastY) direction = Math.sign(y - lastY);
+		lastY = y;
 		lastScroll = performance.now();
-		if (diagonal.matches && active && !active.matches(':focus-visible')) {
+		waitForIdle();
+
+		// Scrolling puts the open card back.
+		if (active) {
 			activate(null);
 			root.classList.remove('dot-cursor');
 		}
-		schedule();
+		// A long fling may not end for a while: past a point it counts as a new scroll.
+		if (locked && settledAt && lastScroll - settledAt > 900) locked = false;
+		if (!jumping) follow();
 	}, { passive: true });
+
+	// Links and Home/End go straight to their target, without stopping at the projects on the way.
+	document.addEventListener('click', (event) => {
+		const link = (event.target as Element).closest<HTMLAnchorElement>('a[href*="#"]');
+		if (!link || !diagonal.matches) return;
+		if (state === 'in' && link.hash === '#stack') {
+			event.preventDefault(); // the usual exit already ends there
+			direction = 1;
+			setState('after');
+			return;
+		}
+		jump(link.hash === '#stack' ? 'after' : link.hash === '#projects' ? 'in' : 'before');
+	});
+	window.addEventListener('keydown', ({ key }) => {
+		if (diagonal.matches && (key === 'Home' || key === 'End')) jump(key === 'End' ? 'after' : 'before');
+	});
+	function jump(target: State) {
+		jumping = true;
+		waitForIdle();
+		// Projects come in once the page gets there; anywhere else they start leaving right away.
+		if (target !== 'in' && target !== state) setState(target, state === 'in');
+	}
 	new ResizeObserver(() => {
 		measure();
 		schedule();
