@@ -60,6 +60,7 @@
 	let frameId = 0;
 	function animate() {
 		frameId = requestAnimationFrame(animate);
+		if (container.style.opacity === '0') return; // faded out by Experience.astro on phones
 		material.uniforms.uTime.value = (performance.now() - startTime) / 1000;
 
 		sphere.rotation.y += 0.0015;
