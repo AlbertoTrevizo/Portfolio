@@ -48,7 +48,7 @@ const STACK = [
         {
             STACK.map(tool => (
                 <div class="group relative w-20 h-20 rounded-3xl flex
-                shadow backdrop-blur-3xl border border-gray-500
+                shadow border border-gray-500
                 justify-center items-center"
                 data-stack-tile
                 data-name={tool.name}
@@ -458,8 +458,6 @@ const STACK = [
                 Object.assign(tile.style, {
                     willChange: 'transform',
                     transformOrigin: '50% 0',
-                    // The blur is invisible on this flat background and too costly to repaint every frame.
-                    backdropFilter: 'none',
                 });
 
                 const x = rect.left - rootRect.left;
