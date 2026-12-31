@@ -3,11 +3,11 @@ import { surfaceGLSL } from './noiseMaterial';
 
 const RADIUS = 1.8; // of the undisplaced sphere
 // How much of the surface's movement reaches the letters: barely any at rest, more under the cursor.
-const REST = 0.35;
+const REST = 0.45;
 const HOVER = 1.1;
 const PAD = 12; // px around each word, room for the italic overhang
 
-// Draws every [data-warp] word over the sphere, pushed by the same bumps that shape its surface.
+// Draws every [data-warp] text over the sphere, pushed by the same bumps that shape its surface.
 // The real text stays in the page (selectable, read aloud), just without its fill.
 export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surface: THREE.ShaderMaterial) {
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -35,7 +35,7 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 			new THREE.ShaderMaterial({
 				transparent: true,
 				depthTest: false,
-				uniforms: { ...shared, uText: { value: texture } },
+				uniforms: { ...shared, uText: { value: texture }, uColor: { value: new THREE.Color() } },
 				vertexShader: `
 					${surfaceGLSL}
 					uniform mat3 uToSphere;
@@ -57,7 +57,7 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 
 						float influence;
 						float height = surfaceHeight(uToSphere * normal * ${RADIUS.toFixed(1)}, influence);
-						float reach = 1.0 - smoothstep(1.0, 1.4, r); // the push dies out away from the sphere
+						float reach = 1.0 - smoothstep(1.0, 1.8, r); // the push dies out away from the sphere
 						float touch = uCursorStrength * (1.0 - smoothstep(0.0, 1.0, distance(world.xy, uCursor)));
 						float push = height * mix(${REST.toFixed(2)}, ${HOVER.toFixed(2)}, touch) + touch * 0.08;
 						world.xy += normal.xy * push * reach;
@@ -67,9 +67,10 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 				`,
 				fragmentShader: `
 					uniform sampler2D uText;
+					uniform vec3 uColor;
 					varying vec2 vUv;
 					void main() {
-						gl_FragColor = vec4(1.0, 1.0, 1.0, texture2D(uText, vUv).a);
+						gl_FragColor = vec4(uColor, texture2D(uText, vUv).a);
 					}
 				`,
 			})
@@ -80,7 +81,25 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 		return { element, mesh, texture };
 	});
 
-	// Paints each word again and places it exactly over its element.
+	// Paints the text piece by piece where the page laid it out, so line breaks come for free.
+	// Spaced-out text goes letter by letter: not every canvas supports letter-spacing.
+	function paint(ctx: CanvasRenderingContext2D, element: HTMLElement, origin: DOMRect, style: CSSStyleDeclaration) {
+		const pieces = style.letterSpacing === 'normal' ? /\S+/g : /\S/g;
+		const range = document.createRange();
+		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			const node = walker.currentNode;
+			for (const match of node.textContent!.matchAll(pieces)) {
+				range.setStart(node, match.index!);
+				range.setEnd(node, match.index! + match[0].length);
+				const rect = range.getBoundingClientRect();
+				const text = style.textTransform === 'uppercase' ? match[0].toUpperCase() : match[0];
+				ctx.fillText(text, PAD + rect.left - origin.left, PAD + rect.top - origin.top + ctx.measureText(text).fontBoundingBoxAscent);
+			}
+		}
+	}
+
+	// Paints each text again and places it exactly over its element.
 	function layout(view: HTMLCanvasElement, camera: THREE.PerspectiveCamera) {
 		const viewRect = view.getBoundingClientRect();
 		const distance = camera.position.z;
@@ -101,8 +120,9 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 			ctx.scale(ratio, ratio);
 			ctx.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 			ctx.fillStyle = '#fff';
-			const text = element.textContent!.trim();
-			ctx.fillText(text, PAD, PAD + ctx.measureText(text).fontBoundingBoxAscent);
+			paint(ctx, element, rect, style);
+			// No conversion: the shader writes sRGB values straight to the screen.
+			mesh.material.uniforms.uColor.value.setStyle(style.color, THREE.LinearSRGBColorSpace);
 			texture.dispose(); // the size may have changed
 			texture.needsUpdate = true;
 
