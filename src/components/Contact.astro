@@ -1,0 +1,248 @@
+---
+// Netlify Forms: Netlify finds this form in the built HTML and emails every submission. It only works
+// on the deployed site, never on localhost.
+const KINDS = ['a website', 'an app', 'an automation', 'something weird'];
+const EMAIL = 'betot.saenz@gmail.com';
+---
+
+<div class="grid w-full max-w-5xl" data-contact>
+	<form
+		name="contact"
+		method="POST"
+		data-netlify="true"
+		netlify-honeypot="bot-field"
+		class="stage"
+		data-contact-form
+	>
+		<input type="hidden" name="form-name" value="contact" />
+		<input type="hidden" name="subject" value="New track request from the portfolio" />
+		<p class="hidden"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+
+		<p class="font-mono text-xs uppercase tracking-[0.2em] text-accent">Request a track</p>
+		<h2 class="mt-3 text-4xl font-bold leading-[0.95] text-white sm:text-5xl md:text-6xl">
+			Got an <span class="font-serif font-normal italic">idea?</span>
+		</h2>
+
+		<div class="mt-10 space-y-6 text-xl leading-relaxed text-gray-300 md:mt-12 md:text-2xl md:leading-relaxed">
+			<p>
+				Hi Alberto, I'm
+				<input class="blank" name="name" required maxlength="80" autocomplete="name" placeholder="your name" aria-label="Your name" />
+			</p>
+
+			<fieldset>
+				<legend class="mb-2 md:float-left md:mb-0 md:mr-4 md:pt-[0.15em]">I want to build</legend>
+				<div class="flex flex-wrap gap-x-3 gap-y-2">
+					{KINDS.map((kind, i) => (
+						<label class="kind">
+							<input class="sr-only" type="radio" name="kind" value={kind} checked={i === 0} />
+							<span>{kind}</span>
+						</label>
+					))}
+				</div>
+			</fieldset>
+
+			<p>
+				<label for="contact-idea">The idea:</label>
+				<textarea class="blank blank-wide" id="contact-idea" name="idea" required maxlength="2000" rows="2" placeholder="tell me in a line or two"></textarea>
+			</p>
+
+			<p>
+				Reply to me at
+				<input class="blank" type="email" name="email" required maxlength="120" autocomplete="email" placeholder="you@email.com" aria-label="Your email" />
+			</p>
+		</div>
+
+		<div class="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">
+			<button class="drop" type="submit"><span>Drop it</span></button>
+			<p class="text-sm text-gray-400">
+				or write to <a class="text-gray-300 underline decoration-gray-600 underline-offset-4 transition-colors hover:text-accent" href={`mailto:${EMAIL}`}>{EMAIL}</a>
+			</p>
+		</div>
+		<p class="mt-4 text-sm text-accent" role="alert" data-contact-error></p>
+	</form>
+
+	<div class="stage grid place-items-center text-center" data-contact-sent hidden>
+		<div class="stage relative h-64 w-64 md:h-80 md:w-80" data-contact-record aria-hidden="true">
+			<div class="absolute inset-0" data-contact-spin>
+				<img src="/vinyl/disc.webp" alt="" loading="lazy" class="h-full w-full" />
+				<div class="absolute inset-[34%] grid place-items-center rounded-full bg-accent">
+					<span class="max-w-[85%] truncate font-mono text-[11px] uppercase text-[#1a0a04]" data-contact-name></span>
+				</div>
+			</div>
+			<img src="/vinyl/sheen.webp" alt="" loading="lazy" class="absolute inset-0 h-full w-full" />
+		</div>
+		<div class="stage outline-none" tabindex="-1" data-contact-thanks>
+			<p class="text-4xl font-bold leading-none text-white md:text-6xl">Got <span class="font-serif font-normal italic">it.</span></p>
+			<p class="mt-5 text-lg text-gray-300">Your track is in the queue. I'll get back to you soon.</p>
+		</div>
+	</div>
+</div>
+
+<script>
+	const form = document.querySelector<HTMLFormElement>('[data-contact-form]')!;
+	const sent = document.querySelector<HTMLElement>('[data-contact-sent]')!;
+	const error = document.querySelector<HTMLElement>('[data-contact-error]')!;
+	const button = form.querySelector('button')!;
+
+	form.addEventListener('submit', async (event) => {
+		event.preventDefault();
+		error.textContent = '';
+		button.disabled = true;
+		const data = new FormData(form);
+		try {
+			const response = await fetch('/', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+				body: new URLSearchParams(data as unknown as Record<string, string>).toString(),
+			});
+			if (!response.ok) throw new Error(String(response.status));
+			await drop(String(data.get('name')));
+		} catch {
+			error.textContent = "That didn't go through. Try again, or write to me by email.";
+		} finally {
+			button.disabled = false;
+		}
+	});
+
+	// The request becomes a record with their name on the label, spins, and goes off to be played.
+	async function drop(name: string) {
+		const record = sent.querySelector<HTMLElement>('[data-contact-record]')!;
+		const thanks = sent.querySelector<HTMLElement>('[data-contact-thanks]')!;
+		const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		sent.querySelector('[data-contact-name]')!.textContent = name;
+
+		if (!still) await form.animate({ opacity: [1, 0] }, { duration: 250, easing: 'ease-out' }).finished;
+		// Hidden but still taking its space, so the page does not jump.
+		form.style.visibility = 'hidden';
+		sent.hidden = false;
+		thanks.focus({ preventScroll: true });
+		sent.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+		record.hidden = still;
+		if (still) return;
+
+		const away = window.innerWidth;
+		sent.querySelector('[data-contact-spin]')!.animate({ transform: ['rotate(-40deg)', 'rotate(680deg)'] }, { duration: 2900, easing: 'ease-in' });
+		thanks.animate({ opacity: [0, 1], transform: ['translateY(12px)', 'none'] }, { duration: 500, delay: 2300, easing: 'ease-out', fill: 'backwards' });
+		record.animate([
+			{ opacity: 0, transform: 'scale(0.7)', easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
+			{ opacity: 1, transform: 'none', offset: 0.2 },
+			{ opacity: 1, transform: 'none', offset: 0.62, easing: 'cubic-bezier(0.6, 0, 0.9, 0.4)' },
+			{ opacity: 1, transform: `translateX(${away}px)` },
+		], { duration: 2900 }).finished.then(() => (record.hidden = true));
+	}
+</script>
+
+<style>
+	/* The form and the thank-you share one cell. */
+	.stage {
+		grid-area: 1 / 1;
+	}
+
+	[hidden] {
+		display: none;
+	}
+
+	/* A gap to fill in, as wide as what is typed where the browser can do it. */
+	.blank {
+		field-sizing: content;
+		min-width: 7.5em;
+		max-width: 100%;
+		border-bottom: 1px solid theme('colors.gray.600');
+		border-radius: 0;
+		background: none;
+		padding: 0 0.15em;
+		color: #fff;
+		transition: border-color 200ms ease;
+	}
+
+	.blank-wide {
+		display: block;
+		width: 100%;
+		resize: none;
+	}
+
+	.blank::placeholder {
+		color: theme('colors.gray.500');
+	}
+
+	.blank:hover {
+		border-color: theme('colors.gray.400');
+	}
+
+	.blank:focus {
+		outline: none;
+		border-color: theme('colors.accent');
+		box-shadow: 0 1px 0 theme('colors.accent');
+	}
+
+	/* Same slanted strip as the playlist. */
+	.kind,
+	.drop {
+		position: relative;
+		isolation: isolate;
+		cursor: pointer;
+		padding: 0.15em 0.7em;
+		white-space: nowrap;
+		transition: color 200ms ease;
+	}
+
+	.kind {
+		color: theme('colors.gray.500');
+	}
+
+	.kind::before,
+	.drop::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		transform: skewX(-14deg);
+		background: rgba(255, 255, 255, 0.04);
+		border-right: 2px solid transparent;
+		transition: background-color 200ms ease, border-color 200ms ease;
+	}
+
+	.kind:hover {
+		color: theme('colors.gray.300');
+	}
+
+	.kind:has(:checked) {
+		color: #fff;
+	}
+
+	.kind:has(:checked)::before {
+		background: rgba(255, 255, 255, 0.1);
+		border-color: theme('colors.accent');
+	}
+
+	.kind:has(:focus-visible)::before,
+	.drop:focus-visible::before {
+		outline: 2px solid #fff;
+		outline-offset: 3px;
+	}
+
+	.drop {
+		outline: none;
+		padding: 0.7em 1.8em;
+		font-weight: 700;
+		font-size: 1.125rem;
+		color: #1a0a04;
+	}
+
+	.drop::before {
+		background: theme('colors.accent');
+	}
+
+	.drop:hover::before {
+		background: #ff6a38;
+	}
+
+	.drop:active {
+		transform: scale(0.97);
+	}
+
+	.drop:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+</style>

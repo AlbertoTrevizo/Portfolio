@@ -43,7 +43,7 @@ const STACK = [
         icon: "/icons/chatgpt.svg" },
     ]
 ---
-<div class="relative" data-stack>
+<div class="relative mx-auto w-full sm:w-[740px]" data-stack>
     <div class="flex flex-wrap gap-4 justify-center">
         {
             STACK.map(tool => (
@@ -86,6 +86,8 @@ const STACK = [
     </template>
 </div>
 
+<hr class="mx-auto mt-auto w-full max-w-screen-xl border-gray-700" data-stack-floor />
+
 <script>
     import Matter from 'matter-js';
 
@@ -96,7 +98,7 @@ const STACK = [
     const cursorLayer = document.querySelector<HTMLElement>('[data-stack-cursors]');
     const cursorTemplate = document.querySelector<HTMLTemplateElement>('[data-cursor-template]');
     const selectionTemplate = document.querySelector<HTMLTemplateElement>('[data-selection-template]');
-    const floorLine = document.querySelector<HTMLElement>('footer hr');
+    const floorLine = document.querySelector<HTMLElement>('[data-stack-floor]');
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // Name pop-up. It follows the hovered tile every frame, since tiles keep moving while pointed at.
@@ -124,9 +126,9 @@ const STACK = [
     if (root && floorLine && cursorLayer && cursorTemplate && selectionTemplate && !reduceMotion) {
         const tiles = Array.from(root.querySelectorAll<HTMLElement>('[data-stack-tile]'));
 
-        // When the page bottom is reached the tiles first sway like pictures hanging on a wall
+        // When the line below them shows up the tiles first sway like pictures hanging on a wall
         // (pivoting around their top edge, the swing growing as if the nail were coming loose),
-        // then they drop bottom row first onto the footer line, where a physics engine piles them
+        // then they drop bottom row first onto that line, where a physics engine piles them
         // up. Every tile is a real rigid body from the very first frame (hanging ones are static
         // and follow the swing), so nothing can ever pass through anything else.
         const SWING_MS = 1000;
@@ -312,7 +314,7 @@ const STACK = [
         }
 
         // A random spot on screen, in the coordinates of the stack section. Staying inside the
-        // viewport and above the footer line keeps the cursors from ever adding scrollbars.
+        // viewport and above the floor line keeps the cursors from ever adding scrollbars.
         function randomSpot(): Point {
             const rect = root!.getBoundingClientRect();
             const floorY = floorLine!.getBoundingClientRect().top - rect.top;
@@ -435,7 +437,7 @@ const STACK = [
             const lineRect = floorLine!.getBoundingClientRect();
             const floorY = lineRect.top - rootRect.top;
             const width = rootRect.width;
-            // The tiles rest on the footer line, so the floor spans the whole line (not just the
+            // The tiles rest on the floor line, so the floor spans the whole line (not just the
             // narrower stack section) — otherwise an invisible wall would hold the pile up at the
             // section edges. The limits never cut into where the tiles start.
             const floorLeft = Math.min(lineRect.left - rootRect.left, 0);
@@ -514,8 +516,9 @@ const STACK = [
         }
 
         function check() {
-            const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 4;
-            if (state === 'idle' && atBottom) {
+            const { bottom } = floorLine!.getBoundingClientRect();
+            const floorInView = bottom > 0 && bottom <= window.innerHeight;
+            if (state === 'idle' && floorInView) {
                 start();
             } else if (state !== 'idle' && root!.getBoundingClientRect().top > window.innerHeight + 100) {
                 // The user scrolled back up past the stack: put everything back so it can play again.

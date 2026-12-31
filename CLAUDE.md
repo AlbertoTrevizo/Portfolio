@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Personal portfolio site for Alberto Trevizo, built with Astro (SSR mode) + Tailwind CSS, deployed on Netlify. It's a single-page site (`src/pages/index.astro`) with anchor-linked sections: About, Experience, Projects, Stack.
+Personal portfolio site for Alberto Trevizo, built with Astro (SSR mode) + Tailwind CSS, deployed on Netlify. It's a single-page site (`src/pages/index.astro`) with anchor-linked sections: About, Experience, Projects, Stack, Contact (a Netlify Forms form, so it only sends on the deployed site).
 
 ## Commands
 

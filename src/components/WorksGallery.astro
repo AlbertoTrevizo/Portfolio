@@ -609,9 +609,10 @@ const projects = [
 			setState('after');
 			return;
 		}
-		jump(link.hash === '#stack' ? 'after' : link.hash === '#projects' ? 'in' : 'before');
+		jump(['#stack', '#contact'].includes(link.hash) ? 'after' : link.hash === '#projects' ? 'in' : 'before');
 	});
-	window.addEventListener('keydown', ({ key }) => {
+	window.addEventListener('keydown', ({ key, target }) => {
+		if ((target as Element).closest?.('input, textarea')) return; // there they move the caret
 		if (diagonal.matches && (key === 'Home' || key === 'End')) jump(key === 'End' ? 'after' : 'before');
 	});
 	function jump(target: State) {

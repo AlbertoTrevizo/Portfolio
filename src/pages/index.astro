@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import Experience from '../components/Experience.astro'
 import WorksGallery from '../components/WorksGallery.astro'
 import StackList from '../components/StackList.astro'
+import Contact from '../components/Contact.astro'
 import SentientSphere from '../components/SentientSphere.astro'
 ---
 
@@ -48,8 +49,12 @@ import SentientSphere from '../components/SentientSphere.astro'
 			<WorksGallery />
 		</section>
 
-		<section id="stack" class="mt-24 md:mt-[10.5rem] mb-10 md:mb-12 w-full mx-auto sm:w-[740px] py-14">
+		<section id="stack" class="mt-24 flex min-h-[100svh] w-full flex-col pb-14 pt-[calc(57px+3rem)] md:pt-[calc(57px+14vh)]">
 			<StackList />
+		</section>
+
+		<section id="contact" class="-mx-4 flex min-h-[85svh] w-[calc(100%+2rem)] items-center justify-center overflow-x-clip px-8 pb-10 pt-[calc(57px+3rem)]">
+			<Contact />
 		</section>
 	</main>
 </Layout>
