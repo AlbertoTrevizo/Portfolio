@@ -106,6 +106,7 @@ const projects = [
 		border-radius: 1rem;
 		border: 1px solid rgba(255, 255, 255, 0.14);
 		background: #111;
+		box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.6);
 	}
 
 	.work-cover img {
@@ -140,6 +141,19 @@ const projects = [
 			opacity: 0;
 			transform: translateY(5rem) scale(0.92);
 		}
+
+		.work-cover {
+			animation: work-float 3.2s ease-in-out infinite alternate;
+		}
+
+		li:nth-child(even) .work-cover {
+			animation-delay: -1.9s;
+		}
+	}
+
+	@keyframes work-float {
+		from { transform: translateY(-4px); }
+		to { transform: translateY(4px); }
 	}
 
 	/* Diagonal pile. Keep this query in sync with the one in the script. */
@@ -190,6 +204,26 @@ const projects = [
 
 		.work-cover {
 			height: 100%;
+			animation: none; /* the script floats the whole card */
+			/* A lit edge and a deep shadow over the cards behind. Painted once: only the layer moves. */
+			box-shadow:
+				inset 0 1px 0 rgba(255, 255, 255, 0.35),
+				0 10px 24px rgba(0, 0, 0, 0.4),
+				0 36px 80px -6px rgba(0, 0, 0, 0.75);
+		}
+
+		/* The further back, the less light. */
+		.work-cover::after {
+			content: '';
+			position: absolute;
+			inset: 0;
+			background: #000;
+			opacity: var(--shade);
+			transition: opacity 350ms ease;
+		}
+
+		.is-active .work-cover::after {
+			opacity: 0;
 		}
 
 		.work-caption {
@@ -234,6 +268,8 @@ const projects = [
 	const HEADER = 57;
 	const TILT = 11; // degrees
 	const PILE_MARGIN = 56; // px above and below the pile
+	const FLOAT = 8; // px each card drifts up and down
+	const PARALLAX = 16; // px the front card follows the cursor; the back one barely moves
 	const cards = links.map((link) => ({
 		link,
 		slot: link.querySelector<HTMLElement>('.work-slot')!,
@@ -272,6 +308,8 @@ const projects = [
 	let forcedY = -1;
 	let direction = 1;
 	let lastScroll = 0;
+	const cursor = { x: 0, y: 0 }; // -1 to 1 across the window
+	const lean = { x: 0, y: 0 }; // the same, eased
 	let idleTimer = 0;
 	let glided = false; // the trip to the stack has been started for this exit
 
@@ -387,6 +425,12 @@ const projects = [
 		vinyl.style.opacity = String(clamp(1 - arrival * 4));
 		stack.style.opacity = String(clamp((leaving - 0.8) / 0.2));
 
+		// While the pile is up it never stops floating.
+		if (state === 'in') moving = true;
+		const follow = 1 - Math.exp(-dt / 250);
+		lean.x = mix(lean.x, cursor.x, follow);
+		lean.y = mix(lean.y, cursor.y, follow);
+
 		const { w, h, cardW, cardH, captionH } = size;
 		const walked = leaving * leaving * (3 - 2 * leaving) * (links.length + 1);
 
@@ -417,10 +461,19 @@ const projects = [
 			const outX = Math.min(x + (cardW * scale) / 4 + cardW * 0.42, w - 40 - cardW / 2);
 			const outY = clamp(y, cardH / 2 + 24, Math.max(h - captionH - 24 - cardH / 2, cardH / 2 + 24));
 
-			const transform = (t: number) =>
-				`translate(${mix(x, outX, t) - cardW / 2}px, ${mix(y, outY, t) - cardH / 2}px) skewY(${mix(TILT, 0, t)}deg) scale(${mix(scale * 0.5, 1, t)}, ${mix(scale, 1, t)})`;
+			// Each card drifts at its own pace; an open one almost holds still to be read. The slot
+			// doesn't drift, so the hover never flickers.
+			const drift = arrived * (1 - leaving) * (1 - item.out * 0.75);
+			const near = 1 - (i / back) * 0.75;
+			const time = now / 1000;
+			const dx = drift * (Math.sin(time * 0.7 + i * 2.1) * FLOAT * 0.4 + lean.x * PARALLAX * near);
+			const dy = drift * (Math.sin(time * (1.05 + (i % 3) * 0.12) + i * 1.3) * FLOAT + lean.y * PARALLAX * 0.6 * near);
+			const sway = drift * Math.sin(time * 0.8 + i * 1.7) * 0.8;
+
+			const transform = (t: number, float = 1) =>
+				`translate(${mix(x, outX, t) - cardW / 2 + dx * float}px, ${mix(y, outY, t) - cardH / 2 + dy * float}px) skewY(${mix(TILT, 0, t) + sway * float}deg) scale(${mix(scale * 0.5, 1, t)}, ${mix(scale, 1, t)})`;
 			const z = links.length - i;
-			item.slot.style.transform = transform(0);
+			item.slot.style.transform = transform(0, 0);
 			item.slot.style.zIndex = String(z);
 			item.card.style.transform = transform(item.out);
 			item.card.style.zIndex = String(item.link === active ? 100 : item.out > 0.02 ? 50 : z);
@@ -448,7 +501,13 @@ const projects = [
 		schedule();
 	}
 
-	links.forEach((link) => {
+	window.addEventListener('pointermove', ({ clientX, clientY }) => {
+		cursor.x = (clientX / window.innerWidth) * 2 - 1;
+		cursor.y = (clientY / window.innerHeight) * 2 - 1;
+	}, { passive: true });
+
+	links.forEach((link, i) => {
+		link.style.setProperty('--shade', String((i / (links.length - 1)) * 0.3));
 		// Follows real cursor movement only: cards passing under a still cursor don't open.
 		link.addEventListener('pointermove', () => {
 			if (!diagonal.matches || !settled || active === link || performance.now() - lastScroll < IDLE_MS) return;
