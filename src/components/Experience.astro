@@ -243,18 +243,19 @@ const EXPERIENCIE = [
 			let pushPx = 0;
 			let opacity = 1;
 			const stacked = stackedQuery.matches;
-			let heroOpacity = 1;
+			// Sections never share the screen: the hero is gone when the vinyl starts to show, and the
+			// vinyl is gone when the first project does.
+			const vinylOut = Math.max(1 - exitT / (stacked ? 0.3 : 0.4), 0);
+			let heroOpacity = (startY - window.scrollY) / (viewH * 0.35);
 			if (stacked) {
 				// The page scroll already carries the vinyl up, so it only fades in along the way,
-				// close to its final place, while the hero fades out ahead of it.
+				// close to its final place.
 				const top = vinylTopDocY - window.scrollY;
 				opacity = (viewH * 0.6 - top) / (viewH * 0.4);
-				heroOpacity = Math.min(Math.max((top - viewH * 0.4) / (viewH * 0.45), 0), 1);
+				heroOpacity = (top - viewH * 0.6) / (viewH * 0.3);
 				if (progress > PLAYLIST_OUT_END) {
-					// Fades out as the projects widget climbs, gone by the time they would touch.
-					const widgetTop = projectsRestY + Math.max(endY - window.scrollY, 0) + remainingDrop;
 					offsetRem = -exitT * 8;
-					opacity = Math.min((widgetTop - vinylBottomRest) / Math.max(viewH - vinylBottomRest, 1), 1 - exitT);
+					opacity = vinylOut;
 				}
 			} else if (progress < VINYL_SETTLE) {
 				const t = progress / VINYL_SETTLE;
@@ -262,7 +263,7 @@ const EXPERIENCIE = [
 				opacity = t;
 			} else if (progress > PLAYLIST_OUT_END) {
 				offsetRem = -exitT * 8;
-				opacity = 1 - exitT;
+				opacity = vinylOut;
 
 				// The projects widget pushes the vinyl up: its bottom edge never dips below the
 				// widget's top edge, so the two never overlap while the vinyl fades out.
@@ -275,11 +276,11 @@ const EXPERIENCIE = [
 			vinylReveal!.style.transform = `translateY(calc(${offsetRem}rem - ${pushPx}px))`;
 			vinylReveal!.style.opacity = String(Math.min(Math.max(opacity, 0), 1));
 
-			if (hero) hero.style.opacity = String(heroOpacity);
+			if (hero) hero.style.opacity = String(Math.min(Math.max(heroOpacity, 0), 1));
 
 			if (projects) {
 				projects.style.transform = exitT >= 1 ? 'none' : `translateY(${remainingDrop}px)`;
-				projects.style.scrollMarginTop = `${remainingDrop}px`; // so the nav link ignores the shift
+				projects.style.setProperty('--drop', `${remainingDrop}px`); // so the nav link ignores the shift
 			}
 
 			// Fade-in ramp and fade-out ramp; the smaller one wins, clamped to [0, 1].

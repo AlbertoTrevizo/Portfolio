@@ -73,6 +73,11 @@ const projects = [
 </div>
 
 <style>
+	/* Where the nav link lands. --drop is the shift Experience.astro applies while the vinyl leaves. */
+	:global(#projects) {
+		scroll-margin-top: var(--drop, 0px);
+	}
+
 	/* Default (touch, narrow windows, reduced motion): a plain column. */
 	.works-stage {
 		display: flex;
@@ -138,8 +143,13 @@ const projects = [
 
 	/* Diagonal pile. Keep this query in sync with the one in the script. */
 	@media (hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+		/* The nav link goes on until every card has arrived. */
+		:global(#projects) {
+			scroll-margin-top: calc(var(--drop, 0px) - 20vh);
+		}
+
 		.works {
-			height: 245vh; /* the stage plus the scroll that walks the pile */
+			height: 250vh; /* the stage plus the scroll that walks the pile */
 		}
 
 		.works-stage {
@@ -206,6 +216,7 @@ const projects = [
 	const root = document.documentElement;
 
 	const diagonal = window.matchMedia('(hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference)');
+	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 	const clamp = (n: number, min = 0, max = 1) => Math.min(Math.max(n, min), max);
 	const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -224,7 +235,13 @@ const projects = [
 	let last = 0;
 	let frameId = 0;
 
-	const stepPx = () => window.innerHeight * 0.4;
+	// Timeline, in screens scrolled around the moment the stage gets pinned: the cards fly in, walk
+	// the diagonal and leave through the front just as the stage lets go, before the stack shows up.
+	const ARRIVE_FROM = -0.3;
+	const ARRIVE_TO = 0.2;
+	const STEP = 0.4;
+	const LEAVE_FROM = ARRIVE_TO + LAST_STEP * STEP + 0.03;
+	const LEAVE_SPAN = 0.45;
 	// Pixels scrolled since the stage got pinned (negative while it is still arriving).
 	const scrolled = () => HEADER - works.getBoundingClientRect().top;
 
@@ -248,9 +265,10 @@ const projects = [
 		let moving = shown !== target;
 
 		const { w, h, cardW, cardH, captionH } = size;
-		const step = clamp((shown - HEADER) / stepPx(), 0, LAST_STEP);
-		const runway = window.innerHeight * 0.65;
-		const arrival = (shown + runway) / (runway + HEADER);
+		const screens = (shown - HEADER) / window.innerHeight;
+		const arrival = (screens - ARRIVE_FROM) / (ARRIVE_TO - ARRIVE_FROM);
+		const leaving = clamp((screens - LEAVE_FROM) / LEAVE_SPAN);
+		const step = clamp((screens - ARRIVE_TO) / STEP, 0, LAST_STEP) + leaving * leaving * (3 - 2 * leaving) * 4;
 
 		cards.forEach((item, i) => {
 			const goal = item.link === active ? 1 : 0;
@@ -277,15 +295,22 @@ const projects = [
 			item.slot.style.zIndex = String(z);
 			item.card.style.transform = transform(item.out);
 			item.card.style.zIndex = String(item.link === active ? 100 : item.out > 0.02 ? 50 : z);
-			item.card.style.opacity = String(Math.max(opacity, item.out));
+			item.card.style.opacity = String(Math.max(opacity, item.out * (1 - leaving)));
 			item.link.style.pointerEvents = opacity > 0.3 ? '' : 'none';
 		});
 
 		if (moving) schedule();
 	}
 
+	// Column: the whole list fades out at the top while the stack comes in below.
+	function drawColumn() {
+		frameId = 0;
+		const bottom = works.getBoundingClientRect().bottom / window.innerHeight;
+		stage.style.opacity = reduceMotion.matches ? '' : String(clamp((bottom - 0.4) / 0.3));
+	}
+
 	function schedule() {
-		if (!frameId && diagonal.matches) frameId = requestAnimationFrame(draw);
+		if (!frameId) frameId = requestAnimationFrame(diagonal.matches ? draw : drawColumn);
 	}
 
 	function activate(link: HTMLElement | null) {
@@ -309,7 +334,7 @@ const projects = [
 		link.addEventListener('focus', () => {
 			if (!diagonal.matches || !link.matches(':focus-visible')) return;
 			activate(link);
-			const goal = HEADER + clamp(i - 2, 0, LAST_STEP) * stepPx();
+			const goal = HEADER + (ARRIVE_TO + clamp(i - 2, 0, LAST_STEP) * STEP) * window.innerHeight;
 			window.scrollTo({ top: window.scrollY + goal - scrolled() });
 		});
 		link.addEventListener('blur', () => {
@@ -324,7 +349,7 @@ const projects = [
 			target.firstElementChild!.classList.remove('is-waiting');
 			reveal.unobserve(target);
 		}),
-		{ rootMargin: '0px 0px -15% 0px' }
+		{ rootMargin: '0px 0px -30% 0px' }
 	);
 	const middle = new IntersectionObserver(
 		(entries) => entries.forEach(({ isIntersecting, target }) => isIntersecting && activate(target.firstElementChild as HTMLElement)),
@@ -344,6 +369,9 @@ const projects = [
 			reveal.observe(link.parentElement!);
 			middle.observe(link.parentElement!);
 		});
+		cancelAnimationFrame(frameId);
+		frameId = 0;
+		stage.style.opacity = '';
 		measure();
 		shown = NaN;
 		schedule();

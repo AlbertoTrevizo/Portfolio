@@ -68,7 +68,12 @@
 	let frameId = 0;
 	function animate() {
 		frameId = requestAnimationFrame(animate);
-		if (container.style.opacity === '0') return; // faded out by Experience.astro on phones
+		if (container.style.opacity === '0') {
+			// Faded out by Experience.astro.
+			if (hovering) document.documentElement.classList.remove('dot-cursor');
+			hovering = false;
+			return;
+		}
 		material.uniforms.uTime.value = (performance.now() - startTime) / 1000;
 
 		sphere.rotation.y += 0.0015;
