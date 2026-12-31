@@ -115,14 +115,20 @@ const projects = [
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+		/* Muted until it is the one being looked at: under the cursor, or mid-screen on touch. */
+		filter: grayscale(0.8) brightness(0.9);
+		transition: filter 450ms ease, opacity 500ms ease;
 	}
 
-	.hover-img {
+	.is-active .work-cover img {
+		filter: none;
+	}
+
+	.work-cover .hover-img {
 		opacity: 0;
-		transition: opacity 500ms ease;
 	}
 
-	.is-active .hover-img {
+	.is-active .work-cover .hover-img {
 		opacity: 1;
 	}
 
