@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { surfaceGLSL } from './noiseMaterial';
 
 const RADIUS = 1.8; // of the undisplaced sphere
-const STRENGTH = 0.8; // 1 moves the letters as much as the surface; much more and they stop being readable
+// How much of the surface's movement reaches the letters: barely any at rest, more under the cursor.
+const REST = 0.35;
+const HOVER = 1.1;
 const PAD = 12; // px around each word, room for the italic overhang
 
 // Draws every [data-warp] word over the sphere, pushed by the same bumps that shape its surface.
@@ -19,6 +21,8 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 		uPointerStrength: surface.uniforms.uPointerStrength,
 		uToSphere: { value: new THREE.Matrix3() },
 		uCenter: { value: sphere.position },
+		uCursor: { value: new THREE.Vector2() }, // on the plane of the words
+		uCursorStrength: { value: 0 },
 		uEdge: { value: RADIUS }, // radius of the sphere's outline on the plane of the words
 	};
 
@@ -33,11 +37,12 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 				depthTest: false,
 				uniforms: { ...shared, uText: { value: texture } },
 				vertexShader: `
-					#define STRENGTH ${STRENGTH.toFixed(2)}
 					${surfaceGLSL}
 					uniform mat3 uToSphere;
 					uniform vec3 uCenter;
 					uniform float uEdge;
+					uniform vec2 uCursor;
+					uniform float uCursorStrength;
 					varying vec2 vUv;
 
 					void main() {
@@ -53,7 +58,9 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 						float influence;
 						float height = surfaceHeight(uToSphere * normal * ${RADIUS.toFixed(1)}, influence);
 						float reach = 1.0 - smoothstep(1.0, 1.4, r); // the push dies out away from the sphere
-						world.xy += normal.xy * height * STRENGTH * reach;
+						float touch = uCursorStrength * (1.0 - smoothstep(0.0, 1.0, distance(world.xy, uCursor)));
+						float push = height * mix(${REST.toFixed(2)}, ${HOVER.toFixed(2)}, touch) + touch * 0.08;
+						world.xy += normal.xy * push * reach;
 
 						gl_Position = projectionMatrix * viewMatrix * world;
 					}
@@ -109,7 +116,9 @@ export function createWarpedWords(scene: THREE.Scene, sphere: THREE.Mesh, surfac
 		}
 	}
 
-	function update() {
+	function update(cursorX: number, cursorY: number, active: boolean) {
+		shared.uCursor.value.set(cursorX, cursorY);
+		shared.uCursorStrength.value = THREE.MathUtils.lerp(shared.uCursorStrength.value, active ? 1 : 0, 0.08);
 		sphere.updateMatrixWorld();
 		shared.uToSphere.value.setFromMatrix4(sphere.matrixWorld).transpose(); // a rotation: transpose = inverse
 	}

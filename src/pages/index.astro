@@ -15,9 +15,10 @@ import SentientSphere from '../components/SentientSphere.astro'
 			<SentientSphere />
 			<div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 md:h-32 bg-gradient-to-b from-transparent to-page"></div>
 
-			<!-- The sphere is sized by the height of the screen, so the words follow it with a vh width. -->
-			<div class="relative z-10 mx-auto flex h-full min-h-[85vh] w-full flex-col justify-between px-8 pb-16 pt-24 md:w-[min(110vh,100%-5rem)] md:px-0 md:py-24">
-				<h1 class="text-white font-bold text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[0.95]">
+			<!-- The sphere is sized by the height of the screen: the vh in the margins is where its outline
+			     is and the em the width of the word, so each block ends right at the edge of the sphere. -->
+			<div class="relative z-10 flex h-full min-h-[85vh] w-full flex-col justify-between px-8 pb-8 pt-20 md:px-0 md:py-24 md:portrait:py-12">
+				<h1 class="md:ml-[max(1.5rem,50%-35vh-3.6em)] text-white font-bold text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[0.95]">
 					<span data-warp>Alberto</span><br/>
 					<span class="font-serif font-normal italic" data-warp>Trevizo</span>
 					<span class="mt-5 flex items-center gap-2 font-mono text-[11px] font-normal uppercase leading-none tracking-[0.2em] text-gray-300 lg:hidden">
@@ -26,8 +27,8 @@ import SentientSphere from '../components/SentientSphere.astro'
 					</span>
 				</h1>
 
-				<div class="self-end max-w-xl text-right">
-					<h2 class="text-white font-bold text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[0.95]" data-role-heading>
+				<div class="self-end text-right text-4xl sm:text-5xl md:mr-[max(1.5rem,50%-41vh-4.4em)] md:text-6xl lg:text-7xl">
+					<h2 class="text-white font-bold leading-[0.95]" data-role-heading>
 						<span data-warp>Software</span><br/>
 						<span class="font-serif font-normal italic" data-warp>Engineer</span>
 					</h2>

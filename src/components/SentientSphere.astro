@@ -52,7 +52,9 @@
 	function resize() {
 		const { clientWidth, clientHeight } = container;
 		camera.aspect = clientWidth / clientHeight;
-		camera.position.z = Math.max(5, 5.5 / camera.aspect); // step back on narrow screens so it fits the width
+		// Step back on narrow screens so it fits the width, and on short ones so it clears the words.
+		const fitHeight = camera.aspect < 1 ? (4.4 * clientHeight) / Math.max(clientHeight - 320, 160) : 0;
+		camera.position.z = Math.max(5, 5.5 / camera.aspect, fitHeight);
 		camera.updateProjectionMatrix();
 		renderer.setSize(clientWidth, clientHeight);
 		words.layout(canvas, camera);
@@ -87,11 +89,9 @@
 		}
 
 		// Moves the sphere and not the canvas, which has to stay lined up with the page's text.
-		if (parallax) {
-			const unitsPerPx = (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / rect.height;
-			sphere.position.y = Math.min(window.scrollY * 0.3, 300) * unitsPerPx;
-		}
-		words.update();
+		const halfHeight = camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+		if (parallax) sphere.position.y = (Math.min(window.scrollY * 0.3, 300) * 2 * halfHeight) / rect.height;
+		words.update(ndc.x * halfHeight * camera.aspect, ndc.y * halfHeight, mouse.active);
 
 		renderer.render(scene, camera);
 	}
