@@ -386,9 +386,8 @@ const projects = [
 			if (direction > 0 && left > 0.01) {
 				if (leaving >= CLEARED) window.scrollTo({ top: rest, behavior: 'smooth' });
 			} else if (direction < 0 && left > 0.15) window.scrollTo({ top: yAt(HOLD), behavior: 'smooth' });
-		} else if (state === 'before' && at > -0.12 && arrival < 0.2) {
-			window.scrollTo({ top: yAt(direction > 0 ? HOLD : -0.35), behavior: 'smooth' });
 		}
+		// Between the vinyl and the pile, Experience.astro finishes the trip.
 	}
 
 	function waitForIdle() {

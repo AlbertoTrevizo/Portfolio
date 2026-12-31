@@ -153,6 +153,12 @@ const years = (date: string) => {
 		let vinylBottomRest = 0;
 		let remPx = 16;
 		let vinylTopDocY = 0;
+		const HERO_FADE = 0.35; // screens
+		// Stretches where one section turns into the next: from one resting place to the other, and
+		// where the first one starts to go.
+		let trips: { from: number; leave: number; to: number }[] = [];
+		// The pile of WorksGallery.astro takes over once its stage is pinned, a header further down.
+		const pileQuery = window.matchMedia('(hover: hover) and (min-width: 768px)');
 		// Portrait layout (vinyl over the playlist), the same condition as the stage's classes.
 		const stackedQuery = window.matchMedia('not all and (min-width: 640px) and (orientation: landscape)');
 		// 100vh as CSS sees it. Unlike innerHeight, it doesn't change when a phone's address bar
@@ -234,6 +240,15 @@ const years = (date: string) => {
 			pin!.dataset.scrollMin = String(listStartY);
 			pin!.dataset.scrollMax = String(listEndY);
 			pin!.dataset.trackPx = String((listEndY - listStartY) / Math.max(tracks.length - 1, 1));
+
+			// The nav link lands on the first track, with everything already in place.
+			const section = pin!.closest('section')!;
+			section.style.scrollMarginTop = `${section.getBoundingClientRect().top + window.scrollY - listStartY}px`;
+
+			trips = [
+				{ from: 0, leave: Math.max(startY - viewH * HERO_FADE, 60), to: listStartY }, // sphere, vinyl
+				{ from: listEndY, leave: listEndY, to: endY + (pileQuery.matches ? HEADER_HEIGHT + 4 : 0) }, // vinyl, projects
+			];
 		}
 		computeRange();
 
@@ -255,7 +270,7 @@ const years = (date: string) => {
 			// Sections never share the screen: the hero is gone when the vinyl starts to show, and the
 			// vinyl is gone when the first project does.
 			const vinylOut = Math.max(1 - exitT / (stacked ? 0.3 : 0.95), 0);
-			let heroOpacity = (startY - window.scrollY) / (viewH * 0.35);
+			let heroOpacity = (startY - window.scrollY) / (viewH * HERO_FADE);
 			if (stacked) {
 				// The page scroll already carries the vinyl up, so it only fades in along the way,
 				// close to its final place.
@@ -327,6 +342,101 @@ const years = (date: string) => {
 			}
 		}
 
+		// Never rest halfway between two sections: when the scroll stops there, finish the trip
+		// slowly in the direction it was going.
+		const IDLE_MS = 100;
+		const NUDGE = 40; // px: less than this is not leaving, go back
+		let idleTimer = 0;
+		let glideId = 0;
+		let touching = false;
+		let lastY = window.scrollY;
+		let direction = 1;
+		let projectsLeft = false; // the projects flew away upwards: go on to the vinyl
+
+		function stopGlide() {
+			cancelAnimationFrame(glideId);
+			glideId = 0;
+		}
+
+		function waitForIdle() {
+			clearTimeout(idleTimer);
+			idleTimer = window.setTimeout(finishTrip, IDLE_MS);
+		}
+
+		function finishTrip() {
+			const y = window.scrollY;
+			const trip = trips.find(({ leave, to }) => y > leave + 2 && y < to - 2);
+			if (!trip) projectsLeft = false;
+			if (!trip || glideId || touching) return;
+			// The projects are still flying away: they hold the page until they are gone.
+			if (Number(vinylReveal!.parentElement!.style.opacity || 1) < 1) {
+				projectsLeft = true;
+				return waitForIdle();
+			}
+			if (projectsLeft) {
+				projectsLeft = false;
+				direction = -1;
+				return glide(trip.from);
+			}
+
+			let target = direction > 0 ? trip.to : trip.from;
+			if (direction > 0 && y - trip.leave < NUDGE && trip.leave === trip.from) target = trip.from;
+			if (direction < 0 && trip.to - y < NUDGE) target = trip.to;
+			glide(target);
+		}
+
+		function glide(target: number) {
+			const from = window.scrollY;
+			const duration = Math.min(Math.max(Math.abs(target - from) * 1.9, 500), 2000);
+			const start = performance.now();
+			let expected = from;
+			const step = (now: number) => {
+				// Someone else moved the page (the user, or the projects taking over): let go.
+				if (Math.abs(window.scrollY - expected) > 2) {
+					stopGlide();
+					return onScroll();
+				}
+				const t = Math.min(Math.max((now - start) / duration, 0), 1);
+				expected = Math.round(from + (target - from) * (0.5 - Math.cos(Math.PI * t) / 2));
+				window.scrollTo({ top: expected, behavior: 'instant' });
+				lastY = expected;
+				if (t < 1) glideId = requestAnimationFrame(step);
+				else stopGlide();
+			};
+			glideId = requestAnimationFrame(step);
+		}
+
+		function onScroll() {
+			schedule();
+			if (glideId) return;
+			if (window.scrollY !== lastY) direction = Math.sign(window.scrollY - lastY);
+			lastY = window.scrollY;
+			waitForIdle();
+		}
+
+		// Any input takes the page back.
+		for (const type of ['wheel', 'pointerdown', 'keydown'] as const) {
+			window.addEventListener(type, (event) => {
+				if (!glideId) return;
+				stopGlide();
+				// The glide may swallow this first notch, so take the direction from the wheel itself.
+				if (event instanceof WheelEvent && event.deltaY) direction = Math.sign(event.deltaY);
+				lastY = window.scrollY;
+				waitForIdle();
+			}, { passive: true });
+		}
+		window.addEventListener('touchstart', () => {
+			touching = true;
+			stopGlide();
+			lastY = window.scrollY;
+		}, { passive: true });
+		for (const type of ['touchend', 'touchcancel'] as const) {
+			window.addEventListener(type, ({ touches }) => {
+				touching = touches.length > 0;
+				waitForIdle();
+			}, { passive: true });
+		}
+
 		function onResize() {
 			computeRange();
 			schedule();
@@ -337,7 +447,7 @@ const years = (date: string) => {
 			window.scrollTo({ top: Number(pin.dataset.scrollMin) + i * Number(pin.dataset.trackPx), behavior: 'smooth' });
 		}));
 
-		window.addEventListener('scroll', schedule, { passive: true });
+		window.addEventListener('scroll', onScroll, { passive: true });
 		window.addEventListener('resize', () => {
 			if (window.innerWidth !== viewW || viewportHeight() !== viewH) onResize();
 		});
