@@ -65,43 +65,52 @@ const EXPERIENCIE = [
     company: "Universidad Autónoma de Chihuahua (UACH)",
   },
 ]
+
+// "June 2024 - February 2026 [Remote]" -> "2024 – 26", like the length of a song.
+const years = (date: string) => {
+  const [from, to] = date.match(/\d{4}|Present/g) ?? []
+  if (to === 'Present') return `${from} – now`
+  return !to || to === from ? from : `${from} – ${to.slice(2)}`
+}
 ---
 
 <div class="experience-pin relative h-[400vh]" data-experience-pin>
-	{/* Portrait screens stack the vinyl over the playlist; landscape ones put them side by side. */}
-	<div class="experience-stage sticky top-[57px] flex h-[calc(100vh-57px)] w-full flex-col-reverse items-stretch overflow-hidden sm:landscape:flex-row" data-experience-stage>
-		<div class="flex min-h-0 flex-1 items-center justify-center pr-4 sm:landscape:h-full sm:landscape:pl-[9%] sm:landscape:pr-0">
-			<div class="playlist relative z-10 h-[26rem] w-full max-w-xl md:h-[30rem]" data-playlist>
-				<ol class="relative h-full">
-					{EXPERIENCIE.map(({ title, company, date, descriptions }, i) => (
-						<li class="track group absolute inset-x-0 top-1/2" data-track>
-							<div class="border-b border-white/10 pb-6">
-								<button type="button" class="flex w-full items-baseline justify-between gap-6 text-left" data-track-trigger>
-									<span class="flex items-baseline gap-4">
-										<span class="font-mono text-sm text-accent">{String(i + 1).padStart(2, '0')}</span>
-										<span class="text-xl font-semibold text-white md:text-3xl">{title} at {company}</span>
-									</span>
-									<span class="track-toggle shrink-0 font-mono text-xl text-accent">+</span>
-								</button>
+	{/* Landscape: playlist, vinyl, description. Portrait: the vinyl on top, the playlist becomes a row
+	    of track numbers and the description goes below. */}
+	<div class="experience-stage sticky top-[57px] flex h-[calc(100vh-57px)] w-full flex-col overflow-hidden pr-4 md:pr-12 sm:landscape:grid sm:landscape:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:landscape:items-center sm:landscape:gap-[clamp(1.25rem,4vw,5rem)]" data-experience-stage>
+		<ol class="side order-2 mt-5 flex justify-between sm:landscape:order-1 sm:landscape:mt-0 sm:landscape:block" data-side>
+			{EXPERIENCIE.map(({ title, company, date }, i) => (
+				<li>
+					<button type="button" class="track" data-track aria-label={`${title} at ${company}`}>
+						<span class="font-mono text-sm">{String(i + 1).padStart(2, '0')}</span>
+						<span class="track-icon" aria-hidden="true"><i></i><i></i><i></i></span>
+						<span class="track-name">
+							<span class="block truncate text-[15px] font-semibold text-white">{title}</span>
+							<span class="block truncate text-xs text-gray-400">{company}</span>
+						</span>
+						<span class="track-years font-mono text-xs">{years(date)}</span>
+					</button>
+				</li>
+			))}
+		</ol>
 
-								<p class="mt-1 pl-9 text-sm text-gray-400">{date}</p>
-
-								<div class="track-panel">
-									<ul class="overflow-hidden pl-9">
-										{descriptions.map((description) => (
-											<li class="ml-4 mt-4 list-disc text-pretty marker:text-accent text-sm text-gray-300">{description}</li>
-										))}
-									</ul>
-								</div>
-							</div>
-						</li>
-					))}
-				</ol>
-			</div>
+		<div class="order-1 flex justify-center sm:landscape:order-2">
+			<Vinyl class="pointer-events-none mt-6 shrink-0 h-[min(34vh,72vw)] w-[min(34vh,72vw)] sm:landscape:mt-0 sm:landscape:h-[min(68vh,42vw)] sm:landscape:w-[min(68vh,42vw)]" />
 		</div>
 
-		<div class="relative flex min-w-0 items-center justify-center sm:landscape:h-full sm:landscape:flex-1">
-			<Vinyl class="pointer-events-none mt-6 shrink-0 h-[min(34vh,72vw)] w-[min(34vh,72vw)] sm:landscape:mt-0 sm:landscape:h-[72vh] sm:landscape:w-[72vh] lg:landscape:h-[calc(104vh-68px)] lg:landscape:w-[calc(104vh-68px)] lg:landscape:translate-x-[22%]" />
+		<div class="side order-3 mt-5 grid min-h-0 flex-1 sm:landscape:mt-0" data-side>
+			{EXPERIENCIE.map(({ title, company, date, descriptions }) => (
+				<article class="info" data-info>
+					<p class="font-mono text-xs text-accent">{date}</p>
+					<h3 class="mt-2 text-balance text-2xl font-bold leading-tight text-white lg:text-3xl">{title}</h3>
+					<p class="mt-1 font-serif text-lg italic text-gray-300">{company}</p>
+					<ul class="mt-4 space-y-2.5 border-t border-white/10 pt-4">
+						{descriptions.map((description) => (
+							<li class="text-pretty text-sm leading-snug text-gray-300 xl:leading-relaxed">{description}</li>
+						))}
+					</ul>
+				</article>
+			))}
 		</div>
 	</div>
 </div>
@@ -110,7 +119,8 @@ const EXPERIENCIE = [
 	const pin = document.querySelector<HTMLElement>('[data-experience-pin]');
 	const vinylReveal = document.querySelector<HTMLElement>('[data-vinyl-reveal]');
 	const needleArm = document.querySelector<HTMLElement>('[data-needle-arm]');
-	const playlist = document.querySelector<HTMLElement>('[data-playlist]');
+	const sides = Array.from(document.querySelectorAll<HTMLElement>('[data-side]'));
+	const infos = Array.from(document.querySelectorAll<HTMLElement>('[data-info]'));
 	const tracks = Array.from(document.querySelectorAll<HTMLElement>('[data-track]'));
 	const roleHeading = document.querySelector<HTMLElement>('[data-role-heading]');
 	const projects = document.getElementById('projects');
@@ -119,10 +129,18 @@ const EXPERIENCIE = [
 
 	const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-	if (pin && vinylReveal && playlist && !reduceMotion) {
+	function select(index: number) {
+		tracks.forEach((track, i) => {
+			track.classList.toggle('is-playing', i === index);
+			track.setAttribute('aria-pressed', String(i === index));
+		});
+		infos.forEach((info, i) => info.classList.toggle('is-shown', i === index));
+	}
+	select(0);
+
+	if (pin && vinylReveal && !reduceMotion) {
 		let ticking = false;
-		const trackSpacing = () => (window.innerWidth < 768 || window.innerHeight > window.innerWidth ? 165 : 235);
-		let spacing = trackSpacing();
+		let selected = 0;
 
 		// The scroll range starts as soon as the "Software" heading touches the header
 		// line (instead of waiting for the pinned section itself to reach the top), so the
@@ -135,10 +153,6 @@ const EXPERIENCIE = [
 		let vinylBottomRest = 0;
 		let remPx = 16;
 		let vinylTopDocY = 0;
-		let listCenterY = 0;
-		let trackHeights: number[] = [];
-		let shownFocus = NaN; // track position on screen, eases toward the scroll's on phones
-		let lastFrame = 0;
 		// Portrait layout (vinyl over the playlist), the same condition as the stage's classes.
 		const stackedQuery = window.matchMedia('not all and (min-width: 640px) and (orientation: landscape)');
 		// 100vh as CSS sees it. Unlike innerHeight, it doesn't change when a phone's address bar
@@ -155,7 +169,7 @@ const EXPERIENCIE = [
 		//                            even though its own animation already finished; the playlist
 		//                            waits for that motion to stop too, computed dynamically below
 		// PLAYLIST_IN_START -> PLAYLIST_IN_END   playlist fades in, once the vinyl is fully still
-		// PLAYLIST_IN_END -> PLAYLIST_OUT_START  stable window: tracks scroll through the coverflow
+		// PLAYLIST_IN_END -> PLAYLIST_OUT_START  stable window: the scroll plays the tracks one by one
 		// PLAYLIST_OUT_START -> PLAYLIST_OUT_END playlist fades out first, the same way it faded in
 		// PLAYLIST_OUT_END -> 1                  only once the playlist is gone does the vinyl move up and disappear
 		const VINYL_SETTLE = 0.045;
@@ -212,11 +226,6 @@ const EXPERIENCIE = [
 					viewH,
 				);
 				vinylTopDocY = pinTopDocY + (vinylRect.top - stageTop);
-				const listRect = playlist!.getBoundingClientRect();
-				listCenterY = HEADER_HEIGHT + (listRect.top - stageTop) + listRect.height / 2;
-				// Collapsed height: an open description doesn't count, scrolling closes it.
-				trackHeights = tracks.map((track) => track.offsetHeight - (track.querySelector<HTMLElement>('.track-panel')?.offsetHeight ?? 0));
-				remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 			}
 
 			// Scroll range where the tracks move, read by Vinyl.astro so scratching scrolls the page.
@@ -288,8 +297,10 @@ const EXPERIENCIE = [
 				(progress - PLAYLIST_IN_START) / (PLAYLIST_IN_END - PLAYLIST_IN_START),
 				(PLAYLIST_OUT_END - progress) / (PLAYLIST_OUT_END - PLAYLIST_OUT_START),
 			), 0), 1);
-			playlist!.style.opacity = String(playlistOpacity);
-			playlist!.style.pointerEvents = playlistOpacity > 0.5 ? 'auto' : 'none';
+			sides.forEach((side) => {
+				side.style.opacity = String(playlistOpacity);
+				side.style.pointerEvents = playlistOpacity > 0.5 ? 'auto' : 'none';
+			});
 
 			const listProgress = Math.min(Math.max((progress - PLAYLIST_IN_END) / (PLAYLIST_OUT_START - PLAYLIST_IN_END), 0), 1);
 
@@ -300,39 +311,13 @@ const EXPERIENCIE = [
 					const t = Math.min(Math.max((progress - a) / (b - a), 0), 1);
 					return t * t * (3 - 2 * t);
 				};
-				const on = smooth(VINYL_SETTLE, PLAYLIST_IN_END) * (1 - smooth(PLAYLIST_OUT_START, PLAYLIST_OUT_END));
-				needleArm.style.setProperty('--needle-angle', `${18 - on * (20 + listProgress * 12)}deg`);
-				needleArm.toggleAttribute('data-playing', on > 0.95);
+				const on = smooth(PLAYLIST_IN_START, PLAYLIST_IN_END) * (1 - smooth(PLAYLIST_OUT_START, PLAYLIST_OUT_END));
+				needleArm.style.setProperty('--needle-angle', `${28 - on * (12 + listProgress * 25)}deg`);
+				// It hangs from above the screen, so it waits for the stage to be in place.
+				needleArm.style.opacity = String(smooth(PLAYLIST_IN_START - 0.012, PLAYLIST_IN_START + 0.012));
 			}
-			const targetFocus = listProgress * (tracks.length - 1);
-			// Touch scrolling arrives in uneven steps; easing toward it keeps the tracks fluid.
-			const now = performance.now();
-			const gap = targetFocus - shownFocus;
-			if (stacked && Math.abs(gap) > 0.002) {
-				shownFocus += gap * (1 - Math.exp(-Math.min(now - lastFrame, 32) / 70));
-				schedule();
-			} else {
-				shownFocus = targetFocus; // also the first render, where the gap is NaN
-			}
-			lastFrame = now;
-			const focus = shownFocus;
-
-			tracks.forEach((track, i) => {
-				const delta = i - focus;
-				const abs = Math.min(Math.abs(delta), 2);
-				const scale = 1 - abs * 0.22;
-				let opacity = Math.max(0, 1 - abs * 0.65);
-				if (stacked && delta < 0) {
-					// Fades out over the free space above it, gone before its top edge reaches the vinyl.
-					const half = trackHeights[i] / 2;
-					const room = Math.max(listCenterY - half - vinylBottomRest, 24);
-					const climbed = -delta * spacing - half * (1 - scale);
-					opacity = Math.min(opacity, Math.max(1 - climbed / room, 0));
-				}
-				track.style.transform = `translateY(calc(-50% + ${delta * spacing}px)) scale(${scale})`;
-				track.style.opacity = String(opacity);
-				track.style.zIndex = String(100 - Math.round(abs * 10));
-			});
+			const index = Math.round(listProgress * (tracks.length - 1));
+			if (index !== selected) select((selected = index));
 		}
 
 		function schedule() {
@@ -342,84 +327,198 @@ const EXPERIENCIE = [
 			}
 		}
 
-		function onScroll() {
-			// Only touches the open ones: rewriting every class restyles the whole list on each scroll.
-			playlist!.querySelectorAll('.is-expanded').forEach((track) => track.classList.remove('is-expanded'));
+		function onResize() {
+			computeRange();
 			schedule();
 		}
 
-		function onResize() {
-			spacing = trackSpacing();
-			computeRange();
-			onScroll();
-		}
+		// A track plays by scrolling to its spot, so the page and the needle always agree.
+		tracks.forEach((track, i) => track.addEventListener('click', () => {
+			window.scrollTo({ top: Number(pin.dataset.scrollMin) + i * Number(pin.dataset.trackPx), behavior: 'smooth' });
+		}));
 
-		window.addEventListener('scroll', onScroll, { passive: true });
+		window.addEventListener('scroll', schedule, { passive: true });
 		window.addEventListener('resize', () => {
 			if (window.innerWidth !== viewW || viewportHeight() !== viewH) onResize();
 		});
 		window.addEventListener('load', onResize);
 		render();
 	} else {
-		playlist?.style.setProperty('opacity', '1');
-		tracks.forEach((track, i) => {
-			track.style.transform = `translateY(calc(-50% + ${(i - (tracks.length - 1) / 2) * 100}px))`;
-			track.style.opacity = '1';
-		});
+		sides.forEach((side) => (side.style.opacity = '1'));
+		tracks.forEach((track, i) => track.addEventListener('click', () => select(i)));
 	}
-
-	tracks.forEach((track) => {
-		track.querySelector('[data-track-trigger]')?.addEventListener('click', () => {
-			track.classList.toggle('is-expanded');
-		});
-	});
 </script>
 <style>
-	/* Hidden until the script has placed the tracks: before that they are all piled in the center. */
-	.playlist {
+	/* Hidden until the vinyl is in place. */
+	.side {
 		opacity: 0;
 	}
 
 	.track {
-		will-change: transform, opacity;
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
+		height: 2.75rem;
+		color: theme('colors.gray.500');
+		transition: color 200ms ease;
 	}
 
-	.track-panel {
-		display: grid;
-		grid-template-rows: 0fr;
-		transition: grid-template-rows 500ms ease;
+	/* Slanted strip behind the track that is playing. */
+	.track::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		transform: skewX(-14deg);
+		background: rgba(255, 255, 255, 0.07);
+		border-right: 2px solid theme('colors.accent');
+		opacity: 0;
+		transition: opacity 250ms ease;
 	}
 
-	.track.is-expanded .track-panel {
-		grid-template-rows: 1fr;
+	.side {
+		position: relative;
+		z-index: 10;
 	}
 
-	/* Little room on phones and tablets: an open track hides its neighbours, and a long
-	   description scrolls on its own instead of running over the vinyl. */
-	@media (max-width: 1023px) {
-		.playlist:has(.is-expanded) .track:not(.is-expanded) {
-			opacity: 0 !important;
-			pointer-events: none;
+	.track.is-playing {
+		color: theme('colors.accent');
+	}
+
+	.track.is-playing::before {
+		opacity: 1;
+	}
+
+	.track-icon,
+	.track-name,
+	.track-years {
+		display: none;
+	}
+
+	.info {
+		grid-area: 1 / 1;
+		min-height: 0;
+		overflow-y: auto;
+		scrollbar-width: none;
+		/* Long texts scroll on small screens: the soft edge hints at it. */
+		padding-bottom: 1.5rem;
+		mask-image: linear-gradient(#000 calc(100% - 1.5rem), transparent);
+		opacity: 0;
+		visibility: hidden;
+		transform: translateY(12px);
+		transition: opacity 150ms ease, transform 150ms ease, visibility 0s 150ms;
+	}
+
+	.info.is-shown {
+		opacity: 1;
+		visibility: visible;
+		transform: none;
+		transition: opacity 350ms ease 120ms, transform 450ms cubic-bezier(0.23, 1, 0.32, 1) 120ms;
+	}
+
+	@media (min-width: 640px) and (orientation: landscape) {
+		.track {
+			width: 100%;
+			height: clamp(2.6rem, 8.5vh, 4.25rem);
+			justify-content: flex-start;
+			gap: clamp(0.5rem, 1.2vw, 1.1rem);
+			padding: 0 1.25rem 0 0.75rem;
+			text-align: left;
 		}
 
-		.track-panel > ul {
-			max-height: calc(66vh - 200px);
-			overflow-y: auto;
-			overscroll-behavior: contain;
+		.track:hover:not(.is-playing) {
+			color: #fff;
+		}
+
+		.track-name {
+			display: block;
+			flex: 1;
+			min-width: 0;
+		}
+
+		.track-years {
+			display: block;
+			flex-shrink: 0;
+		}
+
+		/* A play triangle that turns into a small equalizer while the track plays. */
+		.track-icon {
+			position: relative;
+			display: flex;
+			flex-shrink: 0;
+			align-items: flex-end;
+			gap: 2px;
+			width: 12px;
+			height: 12px;
+		}
+
+		.track-icon::before {
+			content: '';
+			position: absolute;
+			inset: 1px 2px;
+			clip-path: polygon(0 0, 100% 50%, 0 100%);
+			background: currentColor;
+		}
+
+		.track-icon i {
+			width: 2.5px;
+			height: 100%;
+			background: currentColor;
+			transform-origin: bottom;
+			transform: scaleY(0.4);
+			opacity: 0;
+		}
+
+		.is-playing .track-icon::before {
+			opacity: 0;
+		}
+
+		.is-playing .track-icon i {
+			opacity: 1;
+			animation: equalizer 700ms ease-in-out infinite alternate;
+		}
+
+		.track-icon i:nth-child(2) {
+			animation-delay: -450ms !important;
+		}
+
+		.track-icon i:nth-child(3) {
+			animation-delay: -200ms !important;
+		}
+
+		.info {
+			align-self: center;
+			max-height: calc(100vh - 57px - 3rem);
+			max-width: 30rem;
 		}
 	}
 
-	@media (max-width: 1023px) and (orientation: landscape) {
-		.track-panel > ul {
-			max-height: calc(100vh - 220px);
+	/* Phones on their side. */
+	@media (max-height: 500px) and (orientation: landscape) {
+		.info h3 {
+			font-size: 1.125rem;
+		}
+
+		.info li {
+			font-size: 0.75rem;
 		}
 	}
 
-	.track-toggle {
-		transition: transform 300ms ease;
+	@media (min-width: 640px) and (max-width: 1023px) and (orientation: landscape) {
+		.track-years {
+			display: none;
+		}
 	}
 
-	.track.is-expanded .track-toggle {
-		transform: rotate(45deg);
+	@keyframes equalizer {
+		to { transform: scaleY(1); }
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.track-icon i {
+			animation: none !important;
+		}
 	}
 </style>
