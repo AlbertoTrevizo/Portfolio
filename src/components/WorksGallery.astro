@@ -52,7 +52,7 @@ const projects = [
 		{projects.map((project) => (
 			<li>
 				<a class="work" href={project.link} target="_blank" rel="noopener" data-work>
-					{/* The slot stays in the pile and keeps the hover while the card itself slides out. */}
+					{/* The slot stays in the pile and keeps the hover while the card itself opens up. */}
 					<span class="work-slot" aria-hidden="true"></span>
 					<span class="work-card">
 						<span class="work-cover">
@@ -204,8 +204,11 @@ const projects = [
 			opacity: 0; /* until the script places them */
 		}
 
+		/* Only the slots react to the cursor: an open card covers its neighbours, and this way they
+		   are still there to move on to. */
 		.work-card {
 			will-change: transform, opacity;
+			pointer-events: none;
 		}
 
 		.work-cover {
@@ -280,7 +283,7 @@ const projects = [
 		link,
 		slot: link.querySelector<HTMLElement>('.work-slot')!,
 		card: link.querySelector<HTMLElement>('.work-card')!,
-		out: 0, // 0 in the pile, 1 fully slid out
+		out: 0, // 0 in the pile, 1 fully open
 	}));
 
 	let active: HTMLElement | null = null;
@@ -463,8 +466,8 @@ const projects = [
 			const y = mix(frontY, backY, place / back);
 			const opacity = clamp(Math.min((place + 1.5) / 1.2, (back + 2 - place) / 1.5));
 
-			// Out of the pile: straight, full size, in the free space to its right.
-			const outX = Math.min(x + (cardW * scale) / 4 + cardW * 0.42, w - 40 - cardW / 2);
+			// Open: straight and full size right where it was, nudged only to stay on screen.
+			const outX = clamp(x, cardW / 2 + 40, w - 40 - cardW / 2);
 			const outY = clamp(y, cardH / 2 + 24, Math.max(h - captionH - 24 - cardH / 2, cardH / 2 + 24));
 
 			// Each card drifts at its own pace; an open one almost holds still to be read. The slot
@@ -480,7 +483,7 @@ const projects = [
 				`translate(${mix(x, outX, t) - cardW / 2 + dx * float}px, ${mix(y, outY, t) - cardH / 2 + dy * float}px) skewY(${mix(TILT, 0, t) + sway * float}deg) scale(${mix(scale * 0.5, 1, t)}, ${mix(scale, 1, t)})`;
 			const z = links.length - i;
 			item.slot.style.transform = transform(0, 0);
-			item.slot.style.zIndex = String(z);
+			item.slot.style.zIndex = String(item.link === active ? 101 : z);
 			item.card.style.transform = transform(item.out);
 			item.card.style.zIndex = String(item.link === active ? 100 : item.out > 0.02 ? 50 : z);
 			item.card.style.opacity = String(Math.max(opacity, item.out * (1 - leaving)));
@@ -525,7 +528,7 @@ const projects = [
 			if (active === link) activate(null);
 			root.classList.remove('dot-cursor');
 		});
-		// Keyboard: go to where the pile is in place and slide the focused card out.
+		// Keyboard: go to where the pile is in place and open the focused card.
 		link.addEventListener('focus', () => {
 			if (!diagonal.matches || !link.matches(':focus-visible')) return;
 			activate(link);
