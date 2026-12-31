@@ -279,6 +279,7 @@ const EXPERIENCIE = [
 
 			if (projects) {
 				projects.style.transform = exitT >= 1 ? 'none' : `translateY(${remainingDrop}px)`;
+				projects.style.scrollMarginTop = `${remainingDrop}px`; // so the nav link ignores the shift
 			}
 
 			// Fade-in ramp and fade-out ramp; the smaller one wins, clamped to [0, 1].

@@ -46,120 +46,314 @@ const projects = [
 ];
 ---
 
-<div class="works-gallery relative">
-	<div class="flex flex-wrap items-stretch justify-center gap-4">
+<div class="works" data-works>
+	<ul class="works-stage" data-works-stage>
 		{projects.map((project) => (
-			<a
-				href={project.link}
-				target="_blank"
-				rel="noopener"
-				class="gallery-card group relative h-[420px] min-w-full md:min-w-[100px] flex-[0.8] rounded-[2.5rem] md:h-[600px]"
-			>
-				<div class="absolute inset-0 overflow-hidden rounded-[inherit]">
-					<img
-						src={project.image}
-						alt={project.title}
-						class="absolute inset-0 h-full w-full object-cover"
-					/>
-					{project.hoverImage && (
-						<img
-							src={project.hoverImage}
-							alt=""
-							loading="lazy"
-							class="hover-img absolute inset-0 h-full w-full object-cover"
-						/>
-					)}
-
-					<div class="gallery-caption absolute inset-x-4 bottom-4 rounded-3xl border border-white/10 bg-black/80 px-5 py-4">
-						<div class="flex items-baseline justify-between gap-4">
-							<p class="text-lg font-semibold text-white">{project.title}</p>
-							<p class="font-mono text-xs tracking-[0.2em] text-accent">{project.year}</p>
-						</div>
-						<p class="mt-1 text-sm leading-snug text-gray-200">{project.description}</p>
-					</div>
-				</div>
-			</a>
+			<li>
+				<a class="work" href={project.link} target="_blank" rel="noopener" data-work>
+					{/* The slot stays in the pile and keeps the hover while the card itself slides out. */}
+					<span class="work-slot" aria-hidden="true"></span>
+					<span class="work-card">
+						<span class="work-cover">
+							<img src={project.image} alt="" />
+							{project.hoverImage && <img src={project.hoverImage} alt="" loading="lazy" class="hover-img" />}
+						</span>
+						<span class="work-caption">
+							<span class="flex items-baseline justify-between gap-4">
+								<span class="text-lg font-semibold text-white">{project.title}</span>
+								<span class="font-mono text-xs tracking-[0.2em] text-accent">{project.year}</span>
+							</span>
+							<span class="mt-1 block text-sm leading-snug text-gray-200">{project.description}</span>
+						</span>
+					</span>
+				</a>
+			</li>
 		))}
-	</div>
+	</ul>
 </div>
 
 <style>
-	.gallery-card {
-		opacity: 0.9;
-		transition: flex 800ms cubic-bezier(0.4, 0, 0.2, 1), opacity 800ms cubic-bezier(0.4, 0, 0.2, 1);
+	/* Default (touch, narrow windows, reduced motion): a plain column. */
+	.works-stage {
+		display: flex;
+		flex-direction: column;
+		gap: 3rem;
+		max-width: 42rem;
+		margin: 0 auto;
+		padding: 3.5rem 1rem;
 	}
 
-	/* The glow fades in as its own layer: animating box-shadow repaints the blur every frame. */
-	.gallery-card::before {
-		content: '';
+	.work,
+	.work-card {
+		display: block;
+	}
+
+	.work-slot {
+		display: none;
+	}
+
+	.work-cover {
+		position: relative;
+		display: block;
+		aspect-ratio: 2 / 1;
+		overflow: hidden;
+		border-radius: 1rem;
+		border: 1px solid rgba(255, 255, 255, 0.14);
+		background: #111;
+	}
+
+	.work-cover img {
 		position: absolute;
 		inset: 0;
-		border-radius: inherit;
-		box-shadow: 0 25px 60px -15px rgba(255, 255, 255, 0.15);
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+
+	.hover-img {
 		opacity: 0;
-		transition: opacity 800ms cubic-bezier(0.4, 0, 0.2, 1);
+		transition: opacity 500ms ease;
 	}
 
-	.gallery-card.is-active::before {
+	.is-active .hover-img {
 		opacity: 1;
 	}
 
-	.gallery-card img {
-		filter: grayscale(1) brightness(0.75);
-		transition: filter 700ms ease, opacity 700ms ease;
+	.work-caption {
+		display: block;
+		padding: 1rem 0.25rem 0;
 	}
 
-	.gallery-card .hover-img {
-		opacity: 0;
+	@media (prefers-reduced-motion: no-preference) {
+		/* Column: each card rises into place as it scrolls in (.is-waiting is set by the script). */
+		.work {
+			transition: opacity 700ms ease-out, transform 900ms cubic-bezier(0.23, 1, 0.32, 1);
+		}
+
+		.work.is-waiting {
+			opacity: 0;
+			transform: translateY(5rem) scale(0.92);
+		}
 	}
 
-	.gallery-card.is-active .hover-img {
-		opacity: 1;
-	}
+	/* Diagonal pile. Keep this query in sync with the one in the script. */
+	@media (hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+		.works {
+			height: 245vh; /* the stage plus the scroll that walks the pile */
+		}
 
-	.gallery-card.is-active {
-		flex: 2 1 0%;
-		opacity: 1;
-	}
+		.works-stage {
+			display: block;
+			position: sticky;
+			top: 57px;
+			height: calc(100vh - 57px);
+			max-width: none;
+			padding: 0;
+			overflow-x: clip;
+		}
 
-	.gallery-card.is-active img {
-		filter: grayscale(0) brightness(1);
-	}
+		.work-slot,
+		.work-card {
+			display: block;
+			position: absolute;
+			left: 0;
+			top: 0;
+			width: min(48vw, 105vh);
+			aspect-ratio: 2 / 1;
+			opacity: 0; /* until the script places them */
+		}
 
-	.gallery-caption {
-		transform: translateY(2rem);
-		opacity: 0;
-		transition: transform 700ms ease, opacity 700ms ease;
-	}
+		.work-card {
+			will-change: transform, opacity;
+		}
 
-	.gallery-card.is-active .gallery-caption {
-		transform: translateY(0);
-		opacity: 1;
-		transition-delay: 300ms;
+		.work-cover {
+			height: 100%;
+		}
+
+		.work-caption {
+			position: absolute;
+			inset-inline: 0;
+			top: calc(100% + 0.75rem);
+			padding: 0.9rem 1.25rem;
+			border-radius: 1rem;
+			border: 1px solid rgba(255, 255, 255, 0.1);
+			background: rgba(0, 0, 0, 0.85);
+			opacity: 0;
+			transition: opacity 200ms ease;
+		}
+
+		.is-active .work-caption {
+			opacity: 1;
+			transition: opacity 350ms ease 180ms;
+		}
+
+		.work-cover {
+			transition: opacity 350ms ease;
+		}
+
+		/* The rest of the pile steps back while one card is out. */
+		.works-stage:has(.is-active) .work:not(.is-active) .work-cover {
+			opacity: 0.35;
+		}
 	}
 </style>
 
 <script>
-	const gallery = document.querySelector<HTMLElement>('.works-gallery')!;
-	const cards = gallery.querySelectorAll<HTMLElement>('.gallery-card');
+	const works = document.querySelector<HTMLElement>('[data-works]')!;
+	const stage = works.querySelector<HTMLElement>('[data-works-stage]')!;
+	const links = Array.from(works.querySelectorAll<HTMLElement>('[data-work]'));
+	const root = document.documentElement;
 
-	const activate = (card: HTMLElement) => cards.forEach((c) => c.classList.toggle('is-active', c === card));
+	const diagonal = window.matchMedia('(hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference)');
+	const clamp = (n: number, min = 0, max = 1) => Math.min(Math.max(n, min), max);
+	const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-	// Touch screens have no hover: the card crossing the middle of the screen is the active one.
-	if (window.matchMedia('(hover: none)').matches) {
-		const observer = new IntersectionObserver(
-			(entries) => entries.forEach((entry) => entry.isIntersecting && activate(entry.target as HTMLElement)),
-			{ rootMargin: '-50% 0px -50% 0px' }
-		);
-		cards.forEach((card) => observer.observe(card));
-	} else cards.forEach((card) => {
-		card.addEventListener('mouseenter', () => {
-			activate(card);
-			document.documentElement.classList.add('dot-cursor');
+	const HEADER = 57;
+	const LAST_STEP = links.length - 3; // how far the pile walks: the last card ends in the middle
+	const cards = links.map((link) => ({
+		link,
+		slot: link.querySelector<HTMLElement>('.work-slot')!,
+		card: link.querySelector<HTMLElement>('.work-card')!,
+		out: 0, // 0 in the pile, 1 fully slid out
+	}));
+
+	let active: HTMLElement | null = null;
+	let size = { w: 0, h: 0, cardW: 0, cardH: 0, captionH: 0 };
+	let shown = NaN; // scroll position on screen, eases toward the real one
+	let last = 0;
+	let frameId = 0;
+
+	const stepPx = () => window.innerHeight * 0.4;
+	// Pixels scrolled since the stage got pinned (negative while it is still arriving).
+	const scrolled = () => HEADER - works.getBoundingClientRect().top;
+
+	function measure() {
+		size = {
+			w: stage.clientWidth,
+			h: stage.clientHeight,
+			cardW: cards[0].card.offsetWidth,
+			cardH: cards[0].card.offsetHeight,
+			captionH: Math.max(...links.map((link) => link.querySelector<HTMLElement>('.work-caption')!.offsetHeight)) + 12,
+		};
+	}
+
+	function draw(now: number) {
+		frameId = 0;
+		const dt = Math.min(now - last, 32);
+		last = now;
+		const target = scrolled();
+		shown = Math.abs(target - shown) > 0.3 ? mix(shown, target, 1 - Math.exp(-dt / 90)) : target;
+		if (Number.isNaN(shown)) shown = target;
+		let moving = shown !== target;
+
+		const { w, h, cardW, cardH, captionH } = size;
+		const step = clamp((shown - HEADER) / stepPx(), 0, LAST_STEP);
+		const runway = window.innerHeight * 0.65;
+		const arrival = (shown + runway) / (runway + HEADER);
+
+		cards.forEach((item, i) => {
+			const goal = item.link === active ? 1 : 0;
+			item.out = Math.abs(goal - item.out) > 0.001 ? mix(item.out, goal, 1 - Math.exp(-dt / 110)) : goal;
+			if (item.out !== goal) moving = true;
+
+			// Place on the diagonal: 0 is the bottom-left front, 6 the top-right back. The cards
+			// fly in from beyond the back, front one first.
+			const arrived = clamp((arrival - i * 0.06) / 0.7);
+			const place = i + 0.5 - step + (1 - arrived) ** 3 * 7;
+			const scale = 1.05 - place * 0.075;
+			const x = w * (0.1 + place * 0.135);
+			const y = h * (0.86 - place * 0.125);
+			const opacity = clamp(Math.min((place + 1) / 1.2, (7.5 - place) / 1.5));
+
+			// Out of the pile: straight, full size, in the free space to its right.
+			const outX = Math.min(x + (cardW * scale) / 4 + cardW * 0.42, w - 40 - cardW / 2);
+			const outY = clamp(y, cardH / 2 + 24, Math.max(h - captionH - 24 - cardH / 2, cardH / 2 + 24));
+
+			const transform = (t: number) =>
+				`translate(${mix(x, outX, t) - cardW / 2}px, ${mix(y, outY, t) - cardH / 2}px) skewY(${mix(11, 0, t)}deg) scale(${mix(scale * 0.5, 1, t)}, ${mix(scale, 1, t)})`;
+			const z = links.length - i;
+			item.slot.style.transform = transform(0);
+			item.slot.style.zIndex = String(z);
+			item.card.style.transform = transform(item.out);
+			item.card.style.zIndex = String(item.link === active ? 100 : item.out > 0.02 ? 50 : z);
+			item.card.style.opacity = String(Math.max(opacity, item.out));
+			item.link.style.pointerEvents = opacity > 0.3 ? '' : 'none';
 		});
-		card.addEventListener('mouseleave', () => {
-			card.classList.remove('is-active');
-			document.documentElement.classList.remove('dot-cursor');
+
+		if (moving) schedule();
+	}
+
+	function schedule() {
+		if (!frameId && diagonal.matches) frameId = requestAnimationFrame(draw);
+	}
+
+	function activate(link: HTMLElement | null) {
+		active = link;
+		links.forEach((l) => l.classList.toggle('is-active', l === link));
+		schedule();
+	}
+
+	links.forEach((link, i) => {
+		link.addEventListener('pointerenter', () => {
+			if (!diagonal.matches) return;
+			activate(link);
+			root.classList.add('dot-cursor');
+		});
+		link.addEventListener('pointerleave', () => {
+			if (!diagonal.matches) return;
+			if (active === link) activate(null);
+			root.classList.remove('dot-cursor');
+		});
+		// Keyboard: walk the pile to the focused card and slide it out.
+		link.addEventListener('focus', () => {
+			if (!diagonal.matches || !link.matches(':focus-visible')) return;
+			activate(link);
+			const goal = HEADER + clamp(i - 2, 0, LAST_STEP) * stepPx();
+			window.scrollTo({ top: window.scrollY + goal - scrolled() });
+		});
+		link.addEventListener('blur', () => {
+			if (diagonal.matches && active === link) activate(null);
 		});
 	});
+
+	// Column: reveal each card as it comes in, and mark the one crossing the middle as active.
+	const reveal = new IntersectionObserver(
+		(entries) => entries.forEach(({ isIntersecting, target }) => {
+			if (!isIntersecting) return;
+			target.firstElementChild!.classList.remove('is-waiting');
+			reveal.unobserve(target);
+		}),
+		{ rootMargin: '0px 0px -15% 0px' }
+	);
+	const middle = new IntersectionObserver(
+		(entries) => entries.forEach(({ isIntersecting, target }) => isIntersecting && activate(target.firstElementChild as HTMLElement)),
+		{ rootMargin: '-50% 0px -50% 0px' }
+	);
+
+	function layout() {
+		reveal.disconnect();
+		middle.disconnect();
+		activate(null);
+		root.classList.remove('dot-cursor');
+		links.forEach((link) => {
+			link.classList.toggle('is-waiting', !diagonal.matches);
+			link.style.pointerEvents = '';
+			if (diagonal.matches) return;
+			link.querySelectorAll<HTMLElement>('.work-slot, .work-card').forEach((el) => el.removeAttribute('style'));
+			reveal.observe(link.parentElement!);
+			middle.observe(link.parentElement!);
+		});
+		measure();
+		shown = NaN;
+		schedule();
+	}
+
+	diagonal.addEventListener('change', layout);
+	window.addEventListener('scroll', schedule, { passive: true });
+	new ResizeObserver(() => {
+		measure();
+		schedule();
+	}).observe(stage);
+	layout();
 </script>
