@@ -13,12 +13,13 @@ import SentientSphere from '../components/SentientSphere.astro'
 	<main class="px-4">
 		<section id="about" class="relative w-[calc(100%+2rem)] min-h-[85vh] flex items-center overflow-hidden -mx-4">
 			<SentientSphere />
-			<div class="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-page"></div>
+			<div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 md:h-32 bg-gradient-to-b from-transparent to-page"></div>
 
-			<div class="relative z-10 flex h-full min-h-[85vh] w-full flex-col justify-between px-8 py-16 md:px-20 md:py-20 lg:px-28">
+			<!-- The sphere is sized by the height of the screen, so the words follow it with a vh width. -->
+			<div class="relative z-10 mx-auto flex h-full min-h-[85vh] w-full flex-col justify-between px-8 pb-16 pt-24 md:w-[min(110vh,100%-5rem)] md:px-0 md:py-24">
 				<h1 class="text-white font-bold text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[0.95]">
-					Alberto<br/>
-					<span class="font-serif font-normal italic">Trevizo</span>
+					<span data-warp>Alberto</span><br/>
+					<span class="font-serif font-normal italic" data-warp>Trevizo</span>
 					<span class="mt-5 flex items-center gap-2 font-mono text-[11px] font-normal uppercase leading-none tracking-[0.2em] text-gray-300 lg:hidden">
 						<span class="h-1.5 w-1.5 rounded-full bg-accent"></span>
 						Open to work
@@ -27,8 +28,8 @@ import SentientSphere from '../components/SentientSphere.astro'
 
 				<div class="self-end max-w-xl text-right">
 					<h2 class="text-white font-bold text-4xl sm:text-5xl md:text-6xl lg:text-7xl leading-[0.95]" data-role-heading>
-						Software<br/>
-						<span class="font-serif font-normal italic">Engineer</span>
+						<span data-warp>Software</span><br/>
+						<span class="font-serif font-normal italic" data-warp>Engineer</span>
 					</h2>
 					<p class="mt-6 text-gray-300 text-base md:text-lg text-balance">
 						I build things for the web, experimenting with<br class="hidden sm:block"/>

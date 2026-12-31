@@ -3,6 +3,7 @@
 <script>
 	import * as THREE from 'three';
 	import { createNoiseMaterial } from '../lib/noiseMaterial';
+	import { createWarpedWords } from '../lib/warpedWords';
 
 	const canvas = document.getElementById('sentient-sphere') as HTMLCanvasElement;
 	const container = canvas.parentElement as HTMLElement;
@@ -17,7 +18,7 @@
 	// Phones draw the sphere at about half the size, so half the detail looks just as dense and
 	// leaves a quarter of the triangles.
 	const geometry = new THREE.IcosahedronGeometry(1.8, window.innerWidth < 768 ? 32 : 64);
-	// Touch scrolling runs ahead of JS, so a scroll-driven offset would make the canvas shake there.
+	// Touch scrolling runs ahead of JS, so a scroll-driven offset would make the sphere shake there.
 	const parallax = !window.matchMedia('(pointer: coarse)').matches;
 
 	const material = createNoiseMaterial();
@@ -28,6 +29,9 @@
 
 	const sphere = new THREE.Mesh(geometry, material);
 	scene.add(sphere);
+
+	// The hero words are drawn in this same scene so the spikes can bend them.
+	const words = createWarpedWords(scene, sphere, material);
 
 	// Starts centered so the sphere doesn't tilt before the first move.
 	const mouse = { x: window.innerWidth / 2, y: window.innerHeight / 2, active: false };
@@ -40,7 +44,7 @@
 
 	// Hover test against the undisplaced sphere (analytic, so no per-triangle raycast).
 	const raycaster = new THREE.Raycaster();
-	const bounds = new THREE.Sphere(new THREE.Vector3(), 1.8);
+	const bounds = new THREE.Sphere(sphere.position, 1.8);
 	const ndc = new THREE.Vector2();
 	const hitPoint = new THREE.Vector3();
 	let hovering = false;
@@ -51,10 +55,12 @@
 		camera.position.z = Math.max(5, 5.5 / camera.aspect); // step back on narrow screens so it fits the width
 		camera.updateProjectionMatrix();
 		renderer.setSize(clientWidth, clientHeight);
+		words.layout(canvas, camera);
 	}
 
 	new ResizeObserver(resize).observe(container);
 	resize();
+	document.fonts.ready.then(resize); // the words need their real typeface
 
 	const startTime = performance.now();
 	let frameId = 0;
@@ -80,7 +86,12 @@
 			document.documentElement.classList.toggle('dot-cursor', hit);
 		}
 
-		if (parallax) canvas.style.transform = `translateY(-${Math.min(window.scrollY * 0.3, 300)}px)`;
+		// Moves the sphere and not the canvas, which has to stay lined up with the page's text.
+		if (parallax) {
+			const unitsPerPx = (2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / rect.height;
+			sphere.position.y = Math.min(window.scrollY * 0.3, 300) * unitsPerPx;
+		}
+		words.update();
 
 		renderer.render(scene, camera);
 	}
