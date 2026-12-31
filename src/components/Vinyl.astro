@@ -268,7 +268,8 @@ const { class: className } = Astro.props;
 			}
 
 			// Nothing to draw while it is faded out or standing still: the canvas keeps its last frame.
-			if (container!.style.opacity !== '0' && disc.rotation.z !== renderedAngle) {
+			// The first frame is always drawn, so the shader compiles on load and not mid-reveal.
+			if ((container!.style.opacity !== '0' || Number.isNaN(renderedAngle)) && disc.rotation.z !== renderedAngle) {
 				renderedAngle = disc.rotation.z;
 				renderer.render(scene, camera);
 			}
@@ -281,6 +282,7 @@ const { class: className } = Astro.props;
 	.vinyl-reveal {
 		transform: translateY(8rem);
 		opacity: 0;
+		will-change: transform, opacity;
 	}
 
 	/* Tonearm in canvas units (the disc fills 96% of the canvas): the pivot sits off the disc at

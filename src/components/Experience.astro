@@ -133,6 +133,14 @@ const EXPERIENCIE = [
 		let projectsRestY = 0;
 		let vinylBottomRest = 0;
 		let remPx = 16;
+		let vinylTopDocY = 0;
+		// Portrait layout (vinyl over the playlist), the same condition as the stage's classes.
+		const stackedQuery = window.matchMedia('not all and (min-width: 640px) and (orientation: landscape)');
+		// 100vh as CSS sees it. Unlike innerHeight, it doesn't change when a phone's address bar
+		// hides, which would shift the whole timeline in the middle of a scroll.
+		const viewportHeight = () => (stage ? stage.offsetHeight + HEADER_HEIGHT : window.innerHeight);
+		let viewH = viewportHeight();
+		let viewW = window.innerWidth;
 
 		// Timeline (as a fraction of the pinned scroll range):
 		// 0 -> VINYL_SETTLE      vinyl's own reveal animation (opacity/slide) finishes
@@ -153,12 +161,14 @@ const EXPERIENCIE = [
 		const PLAYLIST_OUT_END = 0.85;
 
 		function computeRange() {
+			viewH = viewportHeight();
+			viewW = window.innerWidth;
 			if (roleHeading) {
 				startY = roleHeading.getBoundingClientRect().top + window.scrollY - HEADER_HEIGHT;
 			} else {
 				startY = pin!.getBoundingClientRect().top + window.scrollY;
 			}
-			endY = pin!.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
+			endY = pin!.getBoundingClientRect().bottom + window.scrollY - viewH;
 
 			const pinTopDocY = pin!.getBoundingClientRect().top + window.scrollY;
 			const stickyY = pinTopDocY - HEADER_HEIGHT;
@@ -176,11 +186,11 @@ const EXPERIENCIE = [
 				projects.style.transform = 'none';
 				const rect = projects.getBoundingClientRect();
 				const naturalTop = rect.top + window.scrollY;
-				const restY = Math.max(HEADER_HEIGHT, (HEADER_HEIGHT + window.innerHeight - rect.height) / 2);
+				const restY = Math.max(HEADER_HEIGHT, (HEADER_HEIGHT + viewH - rect.height) / 2);
 				const lift = Math.max(naturalTop - (endY + restY), 0);
 				const outStartScrollY = startY + PLAYLIST_OUT_END * (endY - startY);
 				const yAtOutStart = restY + (endY - outStartScrollY);
-				projectsDrop = Math.max(window.innerHeight - yAtOutStart, 0);
+				projectsDrop = Math.max(viewH - yAtOutStart, 0);
 				projectsRestY = restY;
 				projects.style.marginTop = `${-lift}px`;
 			}
@@ -194,8 +204,9 @@ const EXPERIENCIE = [
 				const stageTop = stage.getBoundingClientRect().top;
 				vinylBottomRest = Math.min(
 					HEADER_HEIGHT + (vinylRect.top - stageTop) + vinylRect.height * 0.98,
-					window.innerHeight,
+					viewH,
 				);
+				vinylTopDocY = pinTopDocY + (vinylRect.top - stageTop);
 				remPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 			}
 
@@ -222,7 +233,18 @@ const EXPERIENCIE = [
 			let offsetRem = 0;
 			let pushPx = 0;
 			let opacity = 1;
-			if (progress < VINYL_SETTLE) {
+			if (stackedQuery.matches) {
+				// The page scroll already carries the vinyl up, so it only fades in along the way:
+				// from entering at the bottom of the screen until it reaches the upper third.
+				const top = vinylTopDocY - window.scrollY;
+				opacity = (viewH * 0.9 - top) / (viewH * 0.55);
+				if (progress > PLAYLIST_OUT_END) {
+					// Fades out as the projects widget climbs, gone by the time they would touch.
+					const widgetTop = projectsRestY + Math.max(endY - window.scrollY, 0) + remainingDrop;
+					offsetRem = -exitT * 8;
+					opacity = Math.min((widgetTop - vinylBottomRest) / Math.max(viewH - vinylBottomRest, 1), 1 - exitT);
+				}
+			} else if (progress < VINYL_SETTLE) {
 				const t = progress / VINYL_SETTLE;
 				offsetRem = (1 - t) * 8;
 				opacity = t;
@@ -298,7 +320,9 @@ const EXPERIENCIE = [
 		}
 
 		window.addEventListener('scroll', onScroll, { passive: true });
-		window.addEventListener('resize', onResize);
+		window.addEventListener('resize', () => {
+			if (window.innerWidth !== viewW || viewportHeight() !== viewH) onResize();
+		});
 		window.addEventListener('load', onResize);
 		render();
 	} else {
