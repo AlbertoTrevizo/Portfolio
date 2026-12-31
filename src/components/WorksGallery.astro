@@ -1,12 +1,6 @@
 ---
+// Front of the pile first.
 const projects = [
-	{
-		title: 'Nuecery',
-		description: 'Landing page for a walnut brand, with a clean layout focused on its products.',
-		year: '2025',
-		image: '/projects/nuecery.webp',
-		link: 'https://nuecery.netlify.app/',
-	},
 	{
 		title: 'MyFinance',
 		description: 'Personal finance app to track income, expenses and budgets in one place.',
@@ -42,6 +36,13 @@ const projects = [
 		year: '2026',
 		image: '/projects/Lusa.webp',
 		link: 'https://lusa-jabones.pages.dev/',
+	},
+	{
+		title: 'Nuecery',
+		description: 'Landing page for a walnut brand, with a clean layout focused on its products.',
+		year: '2025',
+		image: '/projects/nuecery.webp',
+		link: 'https://nuecery.netlify.app/',
 	},
 ];
 ---
@@ -143,13 +144,23 @@ const projects = [
 
 	/* Diagonal pile. Keep this query in sync with the one in the script. */
 	@media (hover: hover) and (min-width: 768px) and (prefers-reduced-motion: no-preference) {
-		/* The nav link goes on until every card has arrived. */
+		/* The nav link goes on until every card has arrived. The empty box lets the pointer through. */
 		:global(#projects) {
-			scroll-margin-top: calc(var(--drop, 0px) - 20vh);
+			scroll-margin-top: calc(var(--drop, 0px) - 60vh);
+			pointer-events: none;
+		}
+
+		/* The stack comes up while the last cards leave, instead of after an empty screen. */
+		:global(#stack) {
+			margin-top: calc(-15vh - 56px);
 		}
 
 		.works {
-			height: 250vh; /* the stage plus the scroll that walks the pile */
+			height: 240vh; /* one screen plus LEAVE_TO, so the stage stays pinned for the whole show */
+		}
+
+		.work {
+			pointer-events: auto;
 		}
 
 		.works-stage {
@@ -221,7 +232,8 @@ const projects = [
 	const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 	const HEADER = 57;
-	const LAST_STEP = links.length - 3; // how far the pile walks: the last card ends in the middle
+	const TILT = 11; // degrees
+	const PILE_MARGIN = 56; // px above and below the pile
 	const cards = links.map((link) => ({
 		link,
 		slot: link.querySelector<HTMLElement>('.work-slot')!,
@@ -234,14 +246,15 @@ const projects = [
 	let shown = NaN; // scroll position on screen, eases toward the real one
 	let last = 0;
 	let frameId = 0;
+	let settled = false; // the pile is in place
+	let lastScroll = 0;
 
-	// Timeline, in screens scrolled around the moment the stage gets pinned: the cards fly in, walk
-	// the diagonal and leave through the front just as the stage lets go, before the stack shows up.
-	const ARRIVE_FROM = -0.3;
-	const ARRIVE_TO = 0.2;
-	const STEP = 0.4;
-	const LEAVE_FROM = ARRIVE_TO + LAST_STEP * STEP + 0.03;
-	const LEAVE_SPAN = 0.45;
+	// Timeline, in screens scrolled since the stage got pinned: the cards fly in, stay put (the only
+	// time they react to the cursor) and leave through the front. It all happens while pinned, so
+	// the page's own movement never adds to theirs.
+	const ARRIVE_TO = 0.5;
+	const LEAVE_FROM = 0.8;
+	const LEAVE_TO = 1.4;
 	// Pixels scrolled since the stage got pinned (negative while it is still arriving).
 	const scrolled = () => HEADER - works.getBoundingClientRect().top;
 
@@ -266,30 +279,40 @@ const projects = [
 
 		const { w, h, cardW, cardH, captionH } = size;
 		const screens = (shown - HEADER) / window.innerHeight;
-		const arrival = (screens - ARRIVE_FROM) / (ARRIVE_TO - ARRIVE_FROM);
-		const leaving = clamp((screens - LEAVE_FROM) / LEAVE_SPAN);
-		const step = clamp((screens - ARRIVE_TO) / STEP, 0, LAST_STEP) + leaving * leaving * (3 - 2 * leaving) * 4;
+		const arrival = screens / ARRIVE_TO;
+		const leaving = clamp((screens - LEAVE_FROM) / (LEAVE_TO - LEAVE_FROM));
+		const walked = leaving * leaving * (3 - 2 * leaving) * (links.length + 1);
+		settled = arrival >= 1 && leaving === 0;
+
+		// The pile fills the stage between two equal margins, smaller on short screens.
+		const back = links.length - 1;
+		const fit = Math.min(1, h / (cardH * 2.6));
+		const scaleAt = (place: number) => fit * (1 - place * 0.075);
+		const reach = (place: number) => scaleAt(place) * (cardH / 2 + (cardW / 4) * Math.tan((TILT * Math.PI) / 180));
+		const frontY = h - PILE_MARGIN - reach(0);
+		const backY = PILE_MARGIN + reach(back);
 
 		cards.forEach((item, i) => {
 			const goal = item.link === active ? 1 : 0;
 			item.out = Math.abs(goal - item.out) > 0.001 ? mix(item.out, goal, 1 - Math.exp(-dt / 110)) : goal;
 			if (item.out !== goal) moving = true;
 
-			// Place on the diagonal: 0 is the bottom-left front, 6 the top-right back. The cards
+			// Place on the diagonal: 0 is the front (bottom left), last the back (top right). The cards
 			// fly in from beyond the back, front one first.
 			const arrived = clamp((arrival - i * 0.06) / 0.7);
-			const place = i + 0.5 - step + (1 - arrived) ** 3 * 7;
-			const scale = 1.05 - place * 0.075;
-			const x = w * (0.1 + place * 0.135);
-			const y = h * (0.86 - place * 0.125);
-			const opacity = clamp(Math.min((place + 1) / 1.2, (7.5 - place) / 1.5));
+			const place = i - walked + (1 - arrived) ** 3 * 7;
+			const scale = scaleAt(place);
+			const beyond = place - clamp(place, 0, back); // spreads out off the pile, to clear the screen
+			const x = w * (0.52 + (place - back / 2) * 0.105 + beyond * Math.abs(beyond) * 0.04);
+			const y = mix(frontY, backY, place / back);
+			const opacity = clamp(Math.min((place + 1.5) / 1.2, (back + 2 - place) / 1.5));
 
 			// Out of the pile: straight, full size, in the free space to its right.
 			const outX = Math.min(x + (cardW * scale) / 4 + cardW * 0.42, w - 40 - cardW / 2);
 			const outY = clamp(y, cardH / 2 + 24, Math.max(h - captionH - 24 - cardH / 2, cardH / 2 + 24));
 
 			const transform = (t: number) =>
-				`translate(${mix(x, outX, t) - cardW / 2}px, ${mix(y, outY, t) - cardH / 2}px) skewY(${mix(11, 0, t)}deg) scale(${mix(scale * 0.5, 1, t)}, ${mix(scale, 1, t)})`;
+				`translate(${mix(x, outX, t) - cardW / 2}px, ${mix(y, outY, t) - cardH / 2}px) skewY(${mix(TILT, 0, t)}deg) scale(${mix(scale * 0.5, 1, t)}, ${mix(scale, 1, t)})`;
 			const z = links.length - i;
 			item.slot.style.transform = transform(0);
 			item.slot.style.zIndex = String(z);
@@ -319,9 +342,10 @@ const projects = [
 		schedule();
 	}
 
-	links.forEach((link, i) => {
-		link.addEventListener('pointerenter', () => {
-			if (!diagonal.matches) return;
+	links.forEach((link) => {
+		// Follows real cursor movement only: cards passing under a still cursor don't open.
+		link.addEventListener('pointermove', () => {
+			if (!diagonal.matches || !settled || active === link || performance.now() - lastScroll < 150) return;
 			activate(link);
 			root.classList.add('dot-cursor');
 		});
@@ -330,11 +354,11 @@ const projects = [
 			if (active === link) activate(null);
 			root.classList.remove('dot-cursor');
 		});
-		// Keyboard: walk the pile to the focused card and slide it out.
+		// Keyboard: go to where the pile is in place and slide the focused card out.
 		link.addEventListener('focus', () => {
 			if (!diagonal.matches || !link.matches(':focus-visible')) return;
 			activate(link);
-			const goal = HEADER + (ARRIVE_TO + clamp(i - 2, 0, LAST_STEP) * STEP) * window.innerHeight;
+			const goal = HEADER + 0.6 * window.innerHeight;
 			window.scrollTo({ top: window.scrollY + goal - scrolled() });
 		});
 		link.addEventListener('blur', () => {
@@ -378,7 +402,15 @@ const projects = [
 	}
 
 	diagonal.addEventListener('change', layout);
-	window.addEventListener('scroll', schedule, { passive: true });
+	window.addEventListener('scroll', () => {
+		// Scrolling puts the open card back (unless the keyboard opened it, which scrolls by itself).
+		lastScroll = performance.now();
+		if (diagonal.matches && active && !active.matches(':focus-visible')) {
+			activate(null);
+			root.classList.remove('dot-cursor');
+		}
+		schedule();
+	}, { passive: true });
 	new ResizeObserver(() => {
 		measure();
 		schedule();

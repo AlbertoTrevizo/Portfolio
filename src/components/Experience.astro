@@ -245,7 +245,7 @@ const EXPERIENCIE = [
 			const stacked = stackedQuery.matches;
 			// Sections never share the screen: the hero is gone when the vinyl starts to show, and the
 			// vinyl is gone when the first project does.
-			const vinylOut = Math.max(1 - exitT / (stacked ? 0.3 : 0.4), 0);
+			const vinylOut = Math.max(1 - exitT / (stacked ? 0.3 : 0.95), 0);
 			let heroOpacity = (startY - window.scrollY) / (viewH * 0.35);
 			if (stacked) {
 				// The page scroll already carries the vinyl up, so it only fades in along the way,
